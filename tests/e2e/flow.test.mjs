@@ -337,6 +337,10 @@ try {
     await admin.getByTestId('queue-status').getByText('Encerrada').waitFor();
     await C.getByText('Expediente encerrado').first().waitFor(RT);
     await shot(C, '16-cliente-encerrado');
+    await admin.getByTestId('day-summary').waitFor();
+    eq(await admin.getByTestId('sum-done').innerText(), (await admin.getByTestId('stat-done').innerText()).replace(/\D/g, ''), 'resumo: cortes = atendidos');
+    await admin.getByTestId('sum-peak').waitFor();
+    await admin.getByTestId('day-summary').scrollIntoViewIfNeeded();
     await shot(admin, '17-admin-encerrado');
     const p = await newPage(mobile);
     await p.goto(`${BASE}/`);

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '../components/Button';
 import { CancelDialog, CloseQueueDialog, WalkinDialog } from '../components/admin/Dialogs';
+import { DaySummaryCard } from '../components/admin/DaySummaryCard';
 import { HistoryPanel } from '../components/admin/HistoryPanel';
 import { StatCard } from '../components/admin/StatCard';
 import { TicketRow } from '../components/admin/TicketRow';
@@ -387,7 +388,8 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
         </Card>
       </div>
 
-      <div className="mt-5">
+      <div className="mt-5 flex flex-col gap-5">
+        {q ? <DaySummaryCard tickets={tickets} timeZone={data.timezone} defaultOpen={status === 'closed'} /> : null}
         <HistoryPanel shopId={shop.id} refreshKey={data} />
       </div>
 
