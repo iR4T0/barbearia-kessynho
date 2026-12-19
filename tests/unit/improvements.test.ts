@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { shouldAnnounce, speechText } from '../../src/lib/announce.ts';
+import { formatWait } from '../../src/lib/format.ts';
+import { describeHistory } from '../../src/lib/queueLogic.ts';
+
+test('formatWait: texto curto e arredondado para cima em blocos de 5 min', () => {
+  assert.equal(formatWait(0), 'agora');
+  assert.equal(formatWait(1), 'cerca de 5 min');
+  assert.equal(formatWait(7), 'cerca de 10 min');
+  assert.equal(formatWait(30), 'cerca de 30 min');
+  assert.equal(formatWait(59), 'cerca de 1h');
+  assert.equal(formatWait(70), 'cerca de 1h10');
+  assert.equal(formatWait(125), 'cerca de 2h05');
+  assert.equal(formatWait(null), '');
+  assert.equal(formatWait(undefined), '');
+  assert.equal(formatWait(-3), '');
+});
+
+test('TV: só anuncia quando uma senha NOVA é chamada', () => {
+  assert.equal(shouldAnnounce(undefined, 5), false, 'primeira carga não toca');
+  assert.equal(shouldAnnounce(undefined, null), false);
+  assert.equal(shouldAnnounce(null, 1), true, 'primeira chamada do dia');
+  assert.equal(shouldAnnounce(1, 2), true, 'próxima senha');
+  assert.equal(shouldAnnounce(2, 2), false, 'mesma senha (atualização da tela)');
+  assert.equal(shouldAnnounce(2, null), false, 'atendimento terminou, ninguém chamado');
+  assert.equal(shouldAnnounce(1, 3), true, 'senha 2 foi pulada');
+  assert.equal(speechText(7), 'Senha 7.');
+});
+
+test('histórico mostra a desistência do cliente', () => {
+  assert.equal(
+    describeHistory({ id: 1, action: 'ticket_withdrawn', actor_type: 'customer', number: 4, details: {}, created_at: '' }),
+    'Cliente desistiu 004',
+  );
+});

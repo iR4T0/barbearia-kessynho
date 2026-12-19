@@ -184,6 +184,14 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
           <Link to={`/b/${shop.slug}`} className="inline-flex min-h-10 items-center rounded-xl px-3 text-sm font-semibold text-gold-300 underline underline-offset-4">
             Página do cliente
           </Link>
+          <a
+            href={`/b/${shop.slug}/tv`}
+            target="_blank"
+            rel="noopener"
+            className="inline-flex min-h-10 items-center rounded-xl px-3 text-sm font-semibold text-gold-300 underline underline-offset-4"
+          >
+            Tela da TV
+          </a>
           <Button size="sm" variant="ghost" onClick={onSignOut}>
             Sair
           </Button>

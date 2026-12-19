@@ -6,7 +6,7 @@ import { TakeTicketForm } from '../components/TakeTicketForm';
 import { Card, ErrorBox, LiveDot } from '../components/ui';
 import { useLiveData } from '../hooks/useLiveData';
 import { getPublicQueue, getTicketByToken } from '../lib/api';
-import { formatQueueDate, formatTicketNumber, weekdaysText } from '../lib/format';
+import { formatQueueDate, formatTicketNumber, formatWait, weekdaysText } from '../lib/format';
 import { isActiveStatus, STATUS_LABEL } from '../lib/queueLogic';
 import { Link, navigate } from '../lib/router';
 import { clearTicketToken, loadTicketToken } from '../lib/storage';
@@ -63,7 +63,9 @@ export function HomePage({ slug }: { slug: string }) {
     getTicketByToken(token)
       .then((view) => {
         if (cancelled) return;
-        if (!view.found) {
+        // Senha que não existe mais ou já terminou (atendida, cancelada, outro dia):
+        // libera o aparelho para guardar a próxima.
+        if (!view.found || !isActiveStatus(view.ticket.status) || view.queue.state === 'ended') {
           clearTicketToken(slug);
           setMyTicket(null);
         } else {
@@ -137,6 +139,14 @@ export function HomePage({ slug }: { slug: string }) {
           </div>
         </div>
 
+        {data.state === 'open' && queue?.estimated_wait_minutes != null ? (
+          <p className="mt-5 rounded-xl bg-ink/60 px-3 py-2 text-center text-sm text-cream/85" data-testid="home-wait-estimate">
+            {queue.estimated_wait_minutes === 0
+              ? 'Sem espera: pegue sua senha e venha.'
+              : <>Se pegar a senha agora, espera estimada: <strong className="text-gold-300">{formatWait(queue.estimated_wait_minutes)}</strong></>}
+          </p>
+        ) : null}
+
         <p className="mt-5 text-center text-sm text-cream/75">{stateHelp(data)}</p>
       </Card>
 
@@ -188,9 +198,15 @@ export function HomePage({ slug }: { slug: string }) {
         )
       ) : null}
 
-      <p className="mt-auto pt-4 text-center text-xs text-cream/40">
-        Não precisa criar conta nem instalar aplicativo.
-      </p>
+      <footer className="mt-auto flex flex-col items-center gap-2 pt-4 text-center text-xs text-cream/40">
+        <p>Não precisa criar conta nem instalar aplicativo.</p>
+        <Link
+          to="/admin"
+          className="inline-flex min-h-10 items-center rounded-lg px-3 text-xs text-cream/35 underline-offset-4 hover:text-cream/70 hover:underline focus-visible:outline-2 focus-visible:outline-gold-300"
+        >
+          Acesso do barbeiro
+        </Link>
+      </footer>
     </Shell>
   );
 }

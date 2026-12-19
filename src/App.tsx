@@ -6,6 +6,7 @@ import { AdminLoginPage } from './pages/AdminLoginPage';
 import { AdminPage } from './pages/AdminPage';
 import { HomePage } from './pages/HomePage';
 import { TicketPage } from './pages/TicketPage';
+import { TvPage } from './pages/TvPage';
 import { ShopHeader } from './components/ShopHeader';
 import { Card } from './components/ui';
 
@@ -22,6 +23,14 @@ export function App() {
         <HomePage key={route.slug} slug={route.slug} />
       ) : route.name === 'ticket' ? (
         <TicketPage key={route.token} token={route.token} />
+      ) : route.name === 'tv' ? (
+        route.slug ? (
+          <TvPage key={route.slug} slug={route.slug} clientPath={route.slug === DEFAULT_SHOP_SLUG ? '/' : `/b/${route.slug}`} />
+        ) : DEFAULT_SHOP_SLUG ? (
+          <TvPage key={DEFAULT_SHOP_SLUG} slug={DEFAULT_SHOP_SLUG} clientPath="/" />
+        ) : (
+          <NoDefaultShop />
+        )
       ) : route.name === 'admin' ? (
         <AdminPage />
       ) : route.name === 'adminLogin' ? (

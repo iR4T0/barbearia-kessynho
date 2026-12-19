@@ -46,6 +46,9 @@ echo "== 2/4  Regras de negócio e fluxo =="
 echo "== 3/4  Segurança (RLS, permissões, vazamento) =="
 "${PSQL[@]}" -o /dev/null -f supabase/tests/20_security.sql 2>&1 | sed -e 's/^psql:[^ ]* NOTICE:  //' -e 's/^NOTICE:  //'
 
+echo "== 3b/4 Tempo estimado e desistência =="
+"${PSQL[@]}" -o /dev/null -f supabase/tests/25_wait_and_withdraw.sql 2>&1 | sed -e 's/^psql:[^ ]* NOTICE:  //' -e 's/^NOTICE:  //'
+
 echo "== 4/4  Concorrência (pgbench, sessões simultâneas reais) =="
 SHOP_A=$("${PSQL[@]}" -t -A -c "select id from public.barbershops where slug='barbearia-a'")
 "${PSQL[@]}" -o /dev/null <<SQL

@@ -27,6 +27,9 @@ export interface PublicQueue {
     issued_count: number;
     done_count: number;
     next_numbers: number[];
+    /** Minutos estimados para quem pegar senha agora (null se a fila não está aberta/pausada). */
+    estimated_wait_minutes?: number | null;
+    avg_service_minutes?: number;
   } | null;
   operating_weekdays: number[];
   alert_threshold: number;
@@ -59,6 +62,10 @@ export interface TicketView {
   people_ahead: number | null;
   position: number | null;
   alert_threshold: number;
+  /** Minutos estimados até ser chamado (só enquanto aguarda). */
+  estimated_wait_minutes?: number | null;
+  /** O próprio cliente ainda pode desistir pelo link. */
+  can_withdraw?: boolean;
 }
 
 // --- Barbeiro -------------------------------------------------------------

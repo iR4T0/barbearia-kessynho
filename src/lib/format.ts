@@ -70,6 +70,21 @@ export function whatsappLink(phone: string, text: string): string {
   return `https://wa.me/${full}?text=${encodeURIComponent(text)}`;
 }
 
+/**
+ * Tempo de espera em texto curto e honesto (é uma estimativa):
+ * 0 -> "agora", 7 -> "cerca de 10 min", 70 -> "cerca de 1h10", 120 -> "cerca de 2h".
+ * Arredonda para cima em blocos de 5 minutos.
+ */
+export function formatWait(minutes: number | null | undefined): string {
+  if (minutes === null || minutes === undefined || !Number.isFinite(minutes) || minutes < 0) return '';
+  if (minutes === 0) return 'agora';
+  const m = Math.max(5, Math.ceil(minutes / 5) * 5);
+  if (m < 60) return `cerca de ${m} min`;
+  const h = Math.floor(m / 60);
+  const rest = m % 60;
+  return rest === 0 ? `cerca de ${h}h` : `cerca de ${h}h${String(rest).padStart(2, '0')}`;
+}
+
 export function pluralize(n: number, one: string, many: string): string {
   return n === 1 ? one : many;
 }

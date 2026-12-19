@@ -21,9 +21,11 @@ export function WalkinDialog({ open, shopName, onClose, onSubmit }: WalkinProps)
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<AdminTicket | null>(null);
+  const [copied, setCopied] = useState<'ok' | 'fail' | null>(null);
 
   useEffect(() => {
     if (open) {
+      setCopied(null);
       setName('');
       setPhone('');
       setError(null);
@@ -71,10 +73,13 @@ export function WalkinDialog({ open, shopName, onClose, onSubmit }: WalkinProps)
             <Button
               variant="dark"
               onClick={() => {
-                void navigator.clipboard?.writeText(link);
+                navigator.clipboard
+                  ?.writeText(link)
+                  .then(() => setCopied('ok'))
+                  .catch(() => setCopied('fail'));
               }}
             >
-              Copiar link de acompanhamento
+              {copied === 'ok' ? 'Link copiado!' : copied === 'fail' ? 'Não deu para copiar' : 'Copiar link de acompanhamento'}
             </Button>
             <Button onClick={onClose}>Fechar</Button>
           </div>

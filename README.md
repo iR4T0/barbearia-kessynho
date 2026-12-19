@@ -15,6 +15,12 @@ Sistema web de fila por senha: o cliente retira a senha pelo celular (ou o barbe
 - **Pegar minha senha** (nome + telefone opcional) → recebe o número, a posição, o texto “Você tem N pessoas à sua frente” e um **link individual** (`/senha/<token>`).
 - A página da senha atualiza sozinha e avisa: *“Sua vez está chegando! Fique atento.”* (com 2 ou menos à frente), *“Você é o próximo!”*, **“É sua vez! Dirija-se à cadeira de atendimento.”**, *“Atendimento concluído. Obrigado pela preferência!”*. Continua funcionando se o navegador for fechado e reaberto pelo link.
 - **Acompanhar fila**: painel público só com números (nenhum nome ou telefone).
+- **Tempo estimado de espera** na página inicial e na senha ("cerca de 40 min"), calculado pela média dos últimos atendimentos do dia (padrão de 30 min enquanto houver menos de 2).
+- **Desistir da senha** pelo próprio link (com confirmação). A vez passa para o próximo e o barbeiro vê “Cliente desistiu” no histórico.
+
+**Tela de TV** (`/tv`, ou `/b/<slug>/tv`)
+- Senha chamada em letras enormes, próximas senhas, quantos aguardam e espera para nova senha. Só números.
+- Ao chamar uma senha nova: destaque piscando, som de aviso e voz dizendo “Senha N” (depois de tocar em **Ativar som e tela cheia**). Mantém a tela acesa quando o aparelho permite.
 
 **Barbeiro** (`/admin`, login obrigatório)
 - Painel com emitidas, aguardando, atendidas, canceladas e senha atual.
@@ -103,7 +109,6 @@ O teste de navegador (`tests/e2e`) não faz parte das dependências padrão: ele
 ## Limitações conhecidas
 
 - **Sem CAPTCHA** na emissão pública. Há proteções (limite de emissões online por minuto, limite de fila, um telefone = uma senha ativa), mas alguém determinado pode tentar encher a fila com nomes falsos usando vários aparelhos; nesse caso o barbeiro cancela as senhas. Se virar problema, o caminho recomendado é Cloudflare Turnstile validado em uma Edge Function.
-- O **cliente não cancela a própria senha** (decisão de segurança/simplicidade): ele avisa o barbeiro.
 - O **link individual é a credencial** da senha: quem o tiver vê aquele nome/posição.
 - Notificação é **visual** (e a página atualiza sozinha). Não há push/SMS/WhatsApp automático — o painel só oferece um atalho para o barbeiro enviar o link.
 - Um barbeiro por vez é o cenário testado; vários usuários na equipe funcionam, mas o teste de ponta a ponta usou um.

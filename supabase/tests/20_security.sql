@@ -33,12 +33,12 @@ select t.eq('anon so executa a API publica',
   (select string_agg(p.proname::text, ',' order by p.proname collate "C")
      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'EXECUTE')),
-  'get_public_queue,get_ticket_by_token,issue_ticket_online');
+  'get_public_queue,get_ticket_by_token,issue_ticket_online,withdraw_ticket_by_token');
 select t.eq('authenticated so executa API publica + admin + is_staff',
   (select string_agg(p.proname::text, ',' order by p.proname collate "C")
      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'EXECUTE')),
-  'admin_add_walkin,admin_call_next,admin_cancel_ticket,admin_close_queue,admin_dashboard,admin_finish_service,admin_get_history,admin_me,admin_open_queue,admin_pause_queue,admin_restore_ticket,admin_resume_queue,admin_skip_ticket,admin_start_service,get_public_queue,get_ticket_by_token,is_staff,issue_ticket_online');
+  'admin_add_walkin,admin_call_next,admin_cancel_ticket,admin_close_queue,admin_dashboard,admin_finish_service,admin_get_history,admin_me,admin_open_queue,admin_pause_queue,admin_restore_ticket,admin_resume_queue,admin_skip_ticket,admin_start_service,get_public_queue,get_ticket_by_token,is_staff,issue_ticket_online,withdraw_ticket_by_token');
 select t.eq('ninguem de fora escreve em tabelas (INSERT/UPDATE/DELETE/TRUNCATE)',
   (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
     cross join (values ('anon'), ('authenticated')) r(rolname)
@@ -83,7 +83,7 @@ select public.get_ticket_by_token(:'tok_a') as v \gset
 select t.eq('token valido encontra a propria senha', (:'v'::jsonb)->'ticket'->>'name', 'Cliente Privado');
 select t.eq('chaves da resposta (nivel raiz)',
   (select string_agg(k, ',' order by k) from jsonb_object_keys(:'v'::jsonb) k),
-  'alert_threshold,found,people_ahead,position,queue,shop,ticket,token');
+  'alert_threshold,can_withdraw,estimated_wait_minutes,found,people_ahead,position,queue,shop,ticket,token');
 select t.eq('chaves do bloco ticket',
   (select string_agg(k, ',' order by k) from jsonb_object_keys((:'v'::jsonb)->'ticket') k),
   'called_at,cancel_reason,finished_at,issued_at,name,number,source,status');

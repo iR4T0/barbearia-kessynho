@@ -60,3 +60,4 @@ for i in $(seq 1 50); do curl -sf "http://127.0.0.1:${E2E_PORT}/__log" >/dev/nul
 echo "== Navegador (Chrome) =="
 mkdir -p "$E2E_OUT"
 node tests/e2e/flow.test.mjs
+node tests/e2e/improvements.test.mjs

@@ -1,0 +1,84 @@
+-- =============================================================================
+-- Tempo estimado de espera, desistência do cliente e retry após pausa
+-- (roda depois de 10_rules_and_flow.sql e 20_security.sql)
+-- =============================================================================
+\i supabase/tests/macros.psql
+
+:as_root
+select id as shop_a from public.barbershops where slug = 'barbearia-a' \gset
+select t.at('2027-01-23 09:00:00-03');
+:as_a
+select public.admin_open_queue(:'shop_a') as x \gset
+
+\echo '--- Tempo estimado (sem historico usa o padrao de 30 min) ---'
+:as_anon
+select t.eq('fila vazia: espera 0 min', public.get_public_queue('barbearia-a')->'queue'->>'estimated_wait_minutes', '0');
+select public.issue_ticket_online('barbearia-a', 'Espera Um', null, null) as r1 \gset
+select public.issue_ticket_online('barbearia-a', 'Espera Dois', null, null) as r2 \gset
+select public.issue_ticket_online('barbearia-a', 'Espera Tres', null, null) as r3 \gset
+select t.eq('#1 sem ninguem a frente: 0 min', (:'r1'::jsonb)->>'estimated_wait_minutes', '0');
+select t.eq('#3 com 2 a frente: 60 min (padrao)', (:'r3'::jsonb)->>'estimated_wait_minutes', '60');
+select t.eq('quem chega agora: 3 a frente = 90 min', public.get_public_queue('barbearia-a')->'queue'->>'estimated_wait_minutes', '90');
+select t.eq('pode desistir enquanto aguarda', (:'r3'::jsonb)->>'can_withdraw', 'true');
+
+\echo '--- Tempo estimado aprende com os atendimentos do dia ---'
+-- Dois atendimentos de 20 min
+:as_root
+select t.at('2027-01-23 09:00:00-03');
+:as_a
+select public.admin_call_next(:'shop_a') as x \gset
+select public.admin_start_service(t.tid(:'shop_a', '2027-01-23', 1)) as x \gset
+:as_root
+select t.at('2027-01-23 09:20:00-03');
+:as_a
+select public.admin_finish_service(t.tid(:'shop_a', '2027-01-23', 1)) as x \gset
+select public.admin_call_next(:'shop_a') as x \gset
+select public.admin_start_service(t.tid(:'shop_a', '2027-01-23', 2)) as x \gset
+:as_root
+select t.at('2027-01-23 09:40:00-03');
+:as_a
+select public.admin_finish_service(t.tid(:'shop_a', '2027-01-23', 2)) as x \gset
+:as_anon
+select t.eq('media do dia: 20 min', public.get_public_queue('barbearia-a')->'queue'->>'avg_service_minutes', '20.0');
+select public.issue_ticket_online('barbearia-a', 'Espera Quatro', null, null) as r4 \gset
+select t.eq('#4 com 1 a frente: 20 min', (:'r4'::jsonb)->>'estimated_wait_minutes', '20');
+select t.ok('estimativa nao traz nomes de outros', not (public.get_public_queue('barbearia-a')::text like '%Espera%'));
+
+\echo '--- Desistencia pelo proprio cliente ---'
+select public.withdraw_ticket_by_token((:'r3'::jsonb)->>'token') as w \gset
+select t.eq('desistir: senha cancelada', (:'w'::jsonb)->'ticket'->>'status', 'cancelled');
+select t.eq('desistir: motivo registrado', (:'w'::jsonb)->'ticket'->>'cancel_reason', 'Desistência do cliente');
+select t.eq('desistir: nao pode desistir de novo', (:'w'::jsonb)->>'can_withdraw', 'false');
+select t.raises('desistir duas vezes', format($$select public.withdraw_ticket_by_token(%L)$$, (:'r3'::jsonb)->>'token'), 'INVALID_TICKET_STATUS');
+select t.eq('#4 andou na fila (0 a frente)', public.get_ticket_by_token((:'r4'::jsonb)->>'token')->>'people_ahead', '0');
+select t.raises('token invalido', $$select public.withdraw_ticket_by_token('abc')$$, 'TICKET_NOT_FOUND');
+select t.raises('token inexistente', format($$select public.withdraw_ticket_by_token(%L)$$, repeat('e', 64)), 'TICKET_NOT_FOUND');
+:as_root
+select t.eq('historico registra a desistencia sem telefone', (select count(*)::text from public.action_log where action = 'ticket_withdrawn' and details::text not like '%phone%'), '1');
+
+-- Chamado pode desistir (libera o barbeiro); em atendimento nao pode.
+:as_a
+select public.admin_call_next(:'shop_a') as x \gset
+:as_anon
+select t.eq('chamado ainda pode desistir', public.get_ticket_by_token((:'r4'::jsonb)->>'token')->>'can_withdraw', 'true');
+:as_a
+select public.admin_start_service(t.tid(:'shop_a', '2027-01-23', 4)) as x \gset
+:as_anon
+select t.eq('em atendimento nao oferece desistir', public.get_ticket_by_token((:'r4'::jsonb)->>'token')->>'can_withdraw', 'false');
+select t.raises('em atendimento: desistencia recusada', format($$select public.withdraw_ticket_by_token(%L)$$, (:'r4'::jsonb)->>'token'), 'INVALID_TICKET_STATUS');
+
+\echo '--- Retry da mesma requisicao depois que a fila foi pausada ---'
+select public.issue_ticket_online('barbearia-a', 'Retry Pausa', null, '22222222-2222-2222-2222-222222222222') as rp \gset
+:as_a
+select public.admin_pause_queue(:'shop_a') as x \gset
+:as_anon
+select public.issue_ticket_online('barbearia-a', 'Retry Pausa', null, '22222222-2222-2222-2222-222222222222') as rp2 \gset
+select t.eq('retry apos pausa devolve a mesma senha', (:'rp2'::jsonb)->>'token', (:'rp'::jsonb)->>'token');
+select t.raises('senha NOVA continua bloqueada na pausa', $$select public.issue_ticket_online('barbearia-a','Outro',null,null)$$, 'QUEUE_PAUSED');
+
+\echo '--- Seguranca ---'
+select t.raises('anon nao chama _avg_service_minutes', format($$select public._avg_service_minutes(%L)$$, :'shop_a'), 'permission denied');
+select t.raises('anon nao chama _get_public_queue_base', $$select public._get_public_queue_base('barbearia-a')$$, 'permission denied');
+select t.raises('anon nao chama _ticket_customer_json_base', format($$select public._ticket_customer_json_base(%L)$$, :'shop_a'), 'permission denied');
+
+\echo 'MELHORIAS: TODOS OS TESTES PASSARAM'

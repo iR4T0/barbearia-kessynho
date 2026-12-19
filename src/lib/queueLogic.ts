@@ -116,6 +116,7 @@ const HISTORY_LABEL: Record<string, string> = {
   ticket_skipped: 'Senha pulada',
   ticket_restored: 'Senha reativada',
   ticket_cancelled: 'Senha cancelada',
+  ticket_withdrawn: 'Cliente desistiu',
 };
 
 /** Texto legível de uma linha do histórico administrativo. */

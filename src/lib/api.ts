@@ -32,6 +32,9 @@ export const getPublicQueue = (slug: string) =>
 export const getTicketByToken = (token: string) =>
   rpc<TicketView | NotFound>('get_ticket_by_token', { p_token: token });
 
+export const withdrawTicket = (token: string) =>
+  rpc<TicketView>('withdraw_ticket_by_token', { p_token: token });
+
 export const issueTicketOnline = (slug: string, name: string, phone: string, requestId: string) =>
   rpc<TicketView>('issue_ticket_online', {
     p_slug: slug,

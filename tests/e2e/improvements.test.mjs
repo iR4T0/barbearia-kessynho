@@ -1,0 +1,196 @@
+// Teste de ponta a ponta das melhorias (Chrome real). Roda via tests/e2e/run.sh, depois de flow.test.mjs.
+// Cobre: tempo estimado (home e senha), desistência pelo cliente, tela de TV (senha grande,
+// próximas, destaque ao chamar) e o link "Tela da TV" no painel.
+import { chromium } from 'playwright';
+
+const BASE = process.env.E2E_API_URL;
+const OUT = process.env.E2E_OUT ?? '/tmp/e2e-shots';
+const CHROME = process.env.CHROME_PATH ?? '/usr/bin/google-chrome';
+const SLUG = process.env.E2E_SLUG ?? 'barbearia-teste';
+const RT = { timeout: 6000 };
+
+let passed = 0;
+const failures = [];
+const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox', '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required'] });
+const mobile = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' };
+const desktop = { viewport: { width: 1280, height: 900 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' };
+const tv = { viewport: { width: 1920, height: 1080 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' };
+
+async function setTime(now) {
+  await fetch(`${BASE}/__time`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ now }) });
+}
+async function newPage(opts) {
+  const ctx = await browser.newContext(opts);
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`erro de JS na página: ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|EventSource/.test(m.text())) failures.push(`console.error: ${m.text()}`); });
+  return page;
+}
+async function shot(page, name) { await page.screenshot({ path: `${OUT}/${name}.png` }); }
+async function step(name, fn) {
+  const before = failures.length;
+  try {
+    await fn();
+    if (failures.length > before) throw new Error(failures.slice(before).join(' | '));
+    passed++;
+    console.log(`ok   - ${name}`);
+  } catch (e) {
+    console.log(`FAIL - ${name}\n       ${String(e.message).split('\n')[0]}`);
+    failures.push(`${name}: ${e.message.split('\n')[0]}`);
+    throw e;
+  }
+}
+const eq = (a, b, msg) => { if (a !== b) throw new Error(`${msg}: esperado [${b}] obtido [${a}]`); };
+const text = (page) => page.locator('body').innerText();
+
+async function takeTicket(page, name) {
+  await page.goto(`${BASE}/`);
+  await page.getByText('Fila aberta').first().waitFor();
+  await page.getByRole('button', { name: 'Pegar minha senha' }).click();
+  await page.getByLabel('Seu nome').fill(name);
+  await page.getByRole('button', { name: 'Confirmar senha' }).click();
+  await page.waitForURL(/\/senha\/[0-9a-f]{64}$/);
+  await page.getByTestId('ticket-number').waitFor();
+}
+
+let admin, TV, A, B, C;
+
+try {
+  await setTime('2027-01-23 09:00:00-03'); // sábado novo
+  admin = await newPage(desktop);
+
+  await step('Barbeiro entra e abre a fila do novo sábado; painel tem o link "Tela da TV"', async () => {
+    await admin.goto(`${BASE}/admin/login`);
+    await admin.getByLabel('E-mail').fill('barbeiro@teste.local');
+    await admin.getByLabel('Senha', { exact: true }).fill('senha-de-teste');
+    await admin.getByRole('button', { name: 'Entrar' }).click();
+    await admin.waitForURL('**/admin');
+    await admin.getByRole('button', { name: 'Abrir fila' }).click();
+    await admin.getByTestId('queue-status').getByText('Aberta').waitFor();
+    const href = await admin.getByRole('link', { name: 'Tela da TV' }).getAttribute('href');
+    eq(href, `/b/${SLUG}/tv`, 'link da TV');
+  });
+
+  TV = await newPage(tv);
+  await step('Tela da TV abre com fila vazia, botão de ativar som e endereço para os clientes', async () => {
+    await TV.goto(`${BASE}/tv`);
+    await TV.getByTestId('tv-current').waitFor();
+    eq((await TV.getByTestId('tv-current').innerText()).trim(), '—', 'sem senha chamada');
+    await TV.getByText('Ninguém aguardando.').waitFor();
+    await TV.getByRole('button', { name: 'Ativar som e tela cheia' }).waitFor();
+    if (!(await text(TV)).includes('Pegue sua senha pelo celular')) throw new Error('falta o endereço para os clientes');
+    await TV.getByRole('button', { name: 'Ativar som e tela cheia' }).click();
+    await TV.getByRole('button', { name: 'Ativar som e tela cheia' }).waitFor({ state: 'detached' });
+    await shot(TV, '50-tv-vazia');
+  });
+
+  A = await newPage(mobile);
+  B = await newPage(mobile);
+  C = await newPage(mobile);
+  await step('Página inicial mostra "Sem espera" com a fila vazia', async () => {
+    await A.goto(`${BASE}/`);
+    await A.getByTestId('home-wait-estimate').getByText('Sem espera').waitFor();
+  });
+
+  await step('Página do cliente tem o botão discreto "Acesso do barbeiro" que leva ao login', async () => {
+    const p = await newPage(mobile);
+    await p.goto(`${BASE}/`);
+    await p.getByText('Fila aberta').first().waitFor();
+    await p.getByRole('link', { name: 'Acesso do barbeiro' }).click();
+    await p.waitForURL('**/admin/login');
+    await p.getByLabel('E-mail').waitFor();
+    await p.context().close();
+  });
+
+  await step('Três clientes pegam senha; o 3º vê espera estimada de cerca de 1h (2 x 30 min padrão)', async () => {
+    await takeTicket(A, 'Ana Desistente');
+    await takeTicket(B, 'Bruno');
+    await takeTicket(C, 'Caio');
+    eq((await C.getByTestId('ticket-number').innerText()).trim(), '003', 'número');
+    eq((await C.getByTestId('wait-estimate').innerText()).trim(), 'Espera estimada: cerca de 1h', 'estimativa');
+    if (await A.getByTestId('wait-estimate').count()) throw new Error('quem é o próximo não deveria ver estimativa de espera');
+    await shot(C, '51-cliente-espera-estimada');
+  });
+
+  await step('Home de quem ainda não tem senha: "Se pegar a senha agora, espera estimada: cerca de 1h30"', async () => {
+    const p = await newPage(mobile);
+    await p.goto(`${BASE}/`);
+    eq((await p.getByTestId('home-wait-estimate').innerText()).trim(), 'Se pegar a senha agora, espera estimada: cerca de 1h30', 'estimativa na home');
+    await shot(p, '52-home-espera-estimada');
+    await p.context().close();
+  });
+
+  await step('TV mostra as próximas senhas e quantos aguardam, em tempo real', async () => {
+    await TV.getByText('003').waitFor(RT);
+    const t = await text(TV);
+    if (!t.includes('001') || !t.includes('002')) throw new Error('faltam próximas senhas');
+    if (!/3\s+pessoas aguardando/.test(t)) throw new Error('falta "3 pessoas aguardando"');
+    if (/Ana|Bruno|Caio/.test(t)) throw new Error('TV não pode mostrar nomes');
+  });
+
+  await step('Cliente A desiste pelo link (com confirmação); B e C andam na fila', async () => {
+    await A.getByRole('button', { name: 'Desistir da senha' }).click();
+    await shot(A, '53-cliente-confirmar-desistencia');
+    await A.getByRole('button', { name: 'Continuar na fila' }).click();
+    eq(await A.getByRole('dialog').count(), 0, 'diálogo fechou sem desistir');
+    await A.getByRole('button', { name: 'Desistir da senha' }).click();
+    await A.getByRole('button', { name: 'Sim, desistir' }).click();
+    await A.getByText('Senha cancelada').waitFor(RT);
+    await A.getByText('Motivo: Desistência do cliente.').waitFor();
+    eq(await A.getByRole('button', { name: 'Desistir da senha' }).count(), 0, 'botão some depois de desistir');
+    await B.getByText('Você é o próximo!').waitFor(RT);
+    eq((await C.getByTestId('ahead-text').innerText()).trim(), 'Você tem 1 pessoa à sua frente.', 'C andou');
+    await shot(A, '54-cliente-desistiu');
+  });
+
+  await step('Painel do barbeiro mostra a desistência no histórico e na lista de canceladas', async () => {
+    await admin.getByRole('button', { name: /Histórico de ações/ }).click();
+    await admin.getByText('Cliente desistiu 001').waitFor(RT);
+    await admin.getByRole('tab', { name: /Canceladas/ }).click();
+    await admin.getByTestId('ticket-row-1').getByText('Desistência do cliente').waitFor();
+    await admin.getByRole('tab', { name: /Em fila/ }).click();
+  });
+
+  await step('Celular de A fica livre para pegar outra senha depois de desistir', async () => {
+    await A.goto(`${BASE}/`);
+    await A.getByText('Fila aberta').first().waitFor();
+    if ((await text(A)).includes('Você já tem uma senha neste aparelho')) throw new Error('senha cancelada continua presa no aparelho');
+  });
+
+  await step('CHAMAR PRÓXIMO: TV mostra 002 em destaque, sem recarregar', async () => {
+    await admin.getByRole('button', { name: 'Chamar próximo' }).click();
+    await TV.locator('[data-testid="tv-current"]', { hasText: '002' }).waitFor(RT);
+    await TV.locator('.tv-flash').waitFor(RT);
+    await TV.getByText('Dirija-se à cadeira').waitFor();
+    await shot(TV, '55-tv-chamando');
+  });
+
+  await step('Dois atendimentos de 20 min ensinam a estimativa: nova senha com 1 à frente vê cerca de 20 min', async () => {
+    await admin.getByRole('button', { name: 'Iniciar atendimento' }).click();
+    await admin.getByRole('button', { name: 'Finalizar atendimento' }).waitFor();
+    await setTime('2027-01-23 09:20:00-03');
+    await admin.getByRole('button', { name: 'Finalizar atendimento' }).click();
+    await admin.getByTestId('no-current').waitFor(RT);
+    // segundo atendimento de 20 min (a média só é usada com 2+ atendimentos)
+    await takeTicket(B, 'Bruno Volta'); // 004 (B já foi atendido e pega outra)
+    await admin.getByRole('button', { name: 'Chamar próximo' }).click();
+    await admin.getByRole('button', { name: 'Iniciar atendimento' }).click();
+    await admin.getByRole('button', { name: 'Finalizar atendimento' }).waitFor();
+    await setTime('2027-01-23 09:40:00-03');
+    await admin.getByRole('button', { name: 'Finalizar atendimento' }).click();
+    await admin.getByTestId('no-current').waitFor(RT);
+    // 002 e 003 atendidos em 20 min cada; aguardando: 004. Nova senha 005 tem 1 à frente.
+    const p = await newPage(mobile);
+    await takeTicket(p, 'Dora'); // 005, 1 à frente (004)
+    eq((await p.getByTestId('wait-estimate').innerText()).trim(), 'Espera estimada: cerca de 20 min', 'estimativa aprendida');
+    await p.context().close();
+  });
+} catch {
+  /* mensagem já impressa em step() */
+}
+
+await browser.close();
+const bad = failures.length;
+console.log(`\n${passed} passos ok, ${bad} problema(s).`);
+if (bad) { for (const f of failures) console.log(' -', f); process.exit(1); }
+console.log('✅  E2E (melhorias): todos os passos passaram');

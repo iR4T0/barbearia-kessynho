@@ -224,20 +224,23 @@ begin
   if q.id is null then
     raise exception 'QUEUE_NOT_OPEN';
   end if;
-  if q.status = 'closed' then
-    raise exception 'QUEUE_CLOSED';
-  end if;
-  if q.status = 'paused' and p_source = 'online' then
-    raise exception 'QUEUE_PAUSED';
-  end if;
 
-  -- Idempotência: repetir a mesma requisição devolve a mesma senha.
+  -- Idempotência: repetir a mesma requisição devolve a mesma senha, mesmo que a
+  -- fila tenha sido pausada/encerrada entre a primeira tentativa e o retry
+  -- (ex.: a resposta se perdeu na rede e o cliente tentou de novo).
   if p_request_id is not null then
     select * into t from public.tickets
      where queue_id = q.id and request_id = p_request_id;
     if t.id is not null then
       return t.id;
     end if;
+  end if;
+
+  if q.status = 'closed' then
+    raise exception 'QUEUE_CLOSED';
+  end if;
+  if q.status = 'paused' and p_source = 'online' then
+    raise exception 'QUEUE_PAUSED';
   end if;
 
   if (select count(*) from public.tickets x

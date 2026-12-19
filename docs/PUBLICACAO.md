@@ -22,6 +22,7 @@ No painel do projeto → **SQL Editor** → **New query**. Cole e execute, **nes
 4. `supabase/migrations/0004_admin_functions.sql` — ações do barbeiro
 5. `supabase/migrations/0005_security.sql` — RLS, permissões e Realtime
 6. `supabase/migrations/0006_bootstrap.sql` — função de cadastro inicial
+7. `supabase/migrations/0007_wait_estimate_and_withdraw.sql` — tempo estimado de espera e desistência pelo cliente
 
 Cada um deve terminar com **Success. No rows returned**. Se algum der erro, **pare** e não execute os seguintes.
 
@@ -124,6 +125,7 @@ npm run dev                    # http://localhost:5173
 
 - Link dos clientes: `https://SEU-SITE/` (abre direto a sua barbearia).
 - Link do barbeiro: `https://SEU-SITE/admin` — **não divulgue**; salve nos favoritos do celular do barbeiro.
+- Tela da TV: `https://SEU-SITE/tv` — abra no navegador da TV ou de um computador ligado a ela e toque em **Ativar som e tela cheia** (o navegador só libera som depois de um toque). Mostra só números, nunca nomes.
 - Sugestão de mensagem para o WhatsApp:
 
   > ✂️ *Nome da Barbearia* — pegue sua senha pelo celular e acompanhe a fila de onde estiver, sem ficar esperando na porta: https://SEU-SITE/
@@ -138,6 +140,7 @@ npm run dev                    # http://localhost:5173
 | --- | --- |
 | Mudar os dias de atendimento | `update public.operating_days set is_active = true where weekday = 5 and barbershop_id = (select id from public.barbershops where slug = '…');` (0=domingo … 6=sábado) |
 | Alertar com mais antecedência | `update public.barbershop_settings set alert_threshold = 3 where barbershop_id = (select id from public.barbershops where slug = '…');` (1–10) |
+| Mudar o tempo médio usado na estimativa (antes de haver 2 atendimentos no dia) | `update public.barbershop_settings set default_service_minutes = 40 where barbershop_id = (select id from public.barbershops where slug = '…');` (5–180, padrão 30) |
 | Limitar a fila | `… set max_waiting = 40 …` (1–500, padrão 60) |
 | Adicionar outro barbeiro | Criar o usuário em Authentication → Users e rodar `insert into public.barbershop_staff (barbershop_id, user_id, role) values ((select id from public.barbershops where slug='…'), '<uuid do usuário>', 'barber');` |
 | Ver o histórico de ações | No painel, bloco **Histórico de ações** |
