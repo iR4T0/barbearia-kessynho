@@ -19,12 +19,12 @@ export interface TrackerAlert {
 }
 
 export const STATUS_LABEL: Record<TicketStatus, string> = {
-  waiting: 'AGUARDANDO',
-  called: 'CHAMADO',
-  in_service: 'EM ATENDIMENTO',
-  done: 'CONCLUÍDO',
-  skipped: 'PULADA',
-  cancelled: 'CANCELADO',
+  waiting: 'Aguardando',
+  called: 'Chamado',
+  in_service: 'Em atendimento',
+  done: 'Concluído',
+  skipped: 'Pulada',
+  cancelled: 'Cancelado',
 };
 
 export function aheadText(ahead: number | null): string {

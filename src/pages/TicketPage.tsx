@@ -1,18 +1,29 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AlertBanner } from '../components/AlertBanner';
-import { Button } from '../components/Button';
-import { Modal } from '../components/Modal';
-import { ShopHeader } from '../components/ShopHeader';
-import { useToast } from '../components/Toast';
-import { Card, ErrorBox, LiveDot, StatusBadge } from '../components/ui';
-import { useLiveData } from '../hooks/useLiveData';
-import { getTicketByToken, withdrawTicket } from '../lib/api';
-import { friendlyMessage } from '../lib/errors';
-import { formatTicketNumber, formatWait } from '../lib/format';
-import { aheadText, getTrackerAlert, isActiveStatus, STATUS_LABEL } from '../lib/queueLogic';
-import { Link } from '../lib/router';
-import { clearTicketToken, loadTicketToken, saveTicketToken } from '../lib/storage';
-import type { NotFound, TicketView } from '../lib/types';
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { AlertBanner } from "../components/AlertBanner";
+import { Button } from "../components/Button";
+import { Modal } from "../components/Modal";
+import { ShopHeader } from "../components/ShopHeader";
+import { SiteHeader } from "../components/SiteHeader";
+import { useToast } from "../components/Toast";
+import { Card, ErrorBox } from "../components/ui";
+import { useLiveData } from "../hooks/useLiveData";
+import { getTicketByToken, withdrawTicket } from "../lib/api";
+import { createAudio, playChime } from "../lib/chime";
+import { friendlyMessage } from "../lib/errors";
+import { formatTicketNumber, formatWait } from "../lib/format";
+import {
+  aheadText,
+  getTrackerAlert,
+  isActiveStatus,
+  STATUS_LABEL,
+} from "../lib/queueLogic";
+import { Link } from "../lib/router";
+import {
+  clearTicketToken,
+  loadTicketToken,
+  saveTicketToken,
+} from "../lib/storage";
+import type { NotFound, TicketView } from "../lib/types";
 
 export function TicketPage({ token }: { token: string }) {
   const toast = useToast();
@@ -21,7 +32,9 @@ export function TicketPage({ token }: { token: string }) {
   const [withdrawing, setWithdrawing] = useState(false);
   const [withdrawError, setWithdrawError] = useState<string | null>(null);
 
-  const { data, error, loading, live, refresh } = useLiveData<TicketView | NotFound>({
+  const { data, error, loading, live, refresh } = useLiveData<
+    TicketView | NotFound
+  >({
     fetcher: async () => {
       const result = await getTicketByToken(token);
       if (result.found) setShopId(result.shop.id);
@@ -29,7 +42,9 @@ export function TicketPage({ token }: { token: string }) {
     },
     channel: shopId ? `ticket:${shopId}` : null,
     // Assina o estado PÚBLICO da fila (sem dados pessoais); a cada mudança, busca de novo a própria senha.
-    subs: shopId ? [{ table: 'queue_public_state', filter: `barbershop_id=eq.${shopId}` }] : [],
+    subs: shopId
+      ? [{ table: "queue_public_state", filter: `barbershop_id=eq.${shopId}` }]
+      : [],
   });
 
   const view = data && data.found ? data : null;
@@ -40,26 +55,94 @@ export function TicketPage({ token }: { token: string }) {
   // por outra pessoa continua com a própria senha salva.
   useEffect(() => {
     if (!view) return;
-    if (isActiveStatus(view.ticket.status) && loadTicketToken(view.shop.slug) === null) {
+    if (
+      isActiveStatus(view.ticket.status) &&
+      loadTicketToken(view.shop.slug) === null
+    ) {
       saveTicketToken(view.shop.slug, token);
     }
     const n = formatTicketNumber(view.ticket.number);
-    document.title = alert?.level === 'called' ? `É sua vez! • ${n}` : `Senha ${n} • ${view.shop.name}`;
+    document.title =
+      alert?.level === "called"
+        ? `É sua vez! • ${n}`
+        : `Senha ${n} • ${view.shop.name}`;
   }, [view, alert?.level, token]);
 
-  // Vibra uma vez quando a senha é chamada (quando o aparelho permite)
+  // Aviso com som: o toque no botão libera o áudio e mantém a tela acesa (com a tela apagada o navegador para).
+  const [soundOn, setSoundOn] = useState(false);
+  const audioRef = useRef<AudioContext | null>(null);
+  const wakeRef = useRef<WakeLockSentinel | null>(null);
+
+  async function keepAwake() {
+    try {
+      if (
+        document.visibilityState === "visible" &&
+        "wakeLock" in navigator &&
+        !wakeRef.current
+      ) {
+        wakeRef.current = await navigator.wakeLock.request("screen");
+        wakeRef.current.addEventListener(
+          "release",
+          () => (wakeRef.current = null),
+        );
+      }
+    } catch {
+      /* sem suporte: segue sem manter a tela acesa */
+    }
+  }
+
+  function enableSound() {
+    try {
+      if (!audioRef.current) audioRef.current = createAudio();
+      void audioRef.current?.resume();
+      playChime(audioRef.current); // confirma que o som funciona
+    } catch {
+      /* sem áudio */
+    }
+    void keepAwake();
+    setSoundOn(true);
+  }
+
+  useEffect(() => {
+    if (!soundOn) return;
+    const onVisible = () => {
+      void keepAwake();
+      void audioRef.current?.resume();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      void wakeRef.current?.release().catch(() => undefined);
+      wakeRef.current = null;
+    };
+  }, [soundOn]);
+
+  // Toca e vibra quando vira o próximo e, com mais insistência, quando a senha é chamada.
   const lastLevel = useRef<string | null>(null);
   useEffect(() => {
     const level = alert?.level ?? null;
-    if (level === 'called' && lastLevel.current !== null && lastLevel.current !== 'called') {
+    const prev = lastLevel.current;
+    lastLevel.current = level;
+    if (prev === null || prev === level) return;
+    if (level === "called") {
       try {
         navigator.vibrate?.([250, 120, 250, 120, 400]);
       } catch {
         /* sem suporte */
       }
+      if (soundOn)
+        [0, 1500, 3000].forEach((ms) =>
+          window.setTimeout(() => playChime(audioRef.current), ms),
+        );
+    } else if (level === "next") {
+      try {
+        navigator.vibrate?.(200);
+      } catch {
+        /* sem suporte */
+      }
+      if (soundOn) playChime(audioRef.current);
     }
-    lastLevel.current = level;
-  }, [alert?.level]);
+  }, [alert?.level, soundOn]);
 
   async function confirmWithdraw() {
     if (withdrawing || !view) return;
@@ -67,9 +150,13 @@ export function TicketPage({ token }: { token: string }) {
     setWithdrawError(null);
     try {
       await withdrawTicket(token);
-      if (loadTicketToken(view.shop.slug) === token) clearTicketToken(view.shop.slug);
+      if (loadTicketToken(view.shop.slug) === token)
+        clearTicketToken(view.shop.slug);
       setWithdrawOpen(false);
-      toast.show('Pronto, sua senha foi cancelada. Obrigado por avisar!', 'success');
+      toast.show(
+        "Pronto, sua senha foi cancelada. Obrigado por avisar!",
+        "success",
+      );
     } catch (err) {
       setWithdrawError(friendlyMessage(err));
     } finally {
@@ -80,16 +167,19 @@ export function TicketPage({ token }: { token: string }) {
 
   async function share() {
     const url = window.location.href;
-    const text = `Acompanhe minha senha ${view ? formatTicketNumber(view.ticket.number) : ''} na fila da barbearia`;
+    const text = `Acompanhe minha senha ${view ? formatTicketNumber(view.ticket.number) : ""} na fila da barbearia`;
     try {
       if (navigator.share) {
         await navigator.share({ title: view?.shop.name, text, url });
         return;
       }
       await navigator.clipboard.writeText(url);
-      toast.show('Link copiado!', 'success');
+      toast.show("Link copiado!", "success");
     } catch {
-      toast.show('Não foi possível copiar. Copie o endereço da barra do navegador.', 'error');
+      toast.show(
+        "Não foi possível copiar. Copie o endereço da barra do navegador.",
+        "error",
+      );
     }
   }
 
@@ -112,11 +202,17 @@ export function TicketPage({ token }: { token: string }) {
       <Shell>
         <ShopHeader shop={null} />
         <Card className="text-center">
-          <h2 className="font-display text-2xl font-semibold text-gold-300">Senha não encontrada</h2>
+          <h2 className="font-display text-2xl font-semibold text-gold-300">
+            Senha não encontrada
+          </h2>
           <p className="mt-2 text-sm text-cream/75">
-            O link pode estar incompleto ou a senha não existe mais. Peça outro ao barbeiro ou retire uma nova senha.
+            O link pode estar incompleto ou a senha não existe mais. Peça outro
+            ao barbeiro ou retire uma nova senha.
           </p>
-          <Link to="/" className="mt-4 inline-block font-semibold text-gold-300 underline underline-offset-4">
+          <Link
+            to="/"
+            className="mt-4 inline-block font-semibold text-gold-300 underline underline-offset-4"
+          >
             Ir para o início
           </Link>
         </Card>
@@ -125,74 +221,99 @@ export function TicketPage({ token }: { token: string }) {
   }
 
   const { ticket, queue } = view;
-  const finished = ticket.status === 'done' || ticket.status === 'cancelled';
-  const called = ticket.status === 'called';
+  const finished = ticket.status === "done" || ticket.status === "cancelled";
+  const waiting = ticket.status === "waiting" && queue.state !== "ended";
 
   return (
     <Shell>
-      <ShopHeader shop={view.shop} />
+      <SiteHeader shop={view.shop} live={live} />
 
-      <Card className="text-center">
-        <p className="text-sm font-semibold text-cream/60">Sua senha</p>
-        <p
-          className={`ticket-number mt-2 text-[clamp(7rem,38vw,11rem)] ${finished ? 'opacity-50' : ''}`}
-          aria-label={`Sua senha é ${formatTicketNumber(ticket.number)}`}
-          data-testid="ticket-number"
-        >
-          {formatTicketNumber(ticket.number)}
-        </p>
-        <p className="mt-1 text-base text-cream/85">{ticket.name}</p>
-
-        {ticket.status === 'waiting' && view.people_ahead !== null && queue.state !== 'ended' ? (
-          <p className="mt-4 text-lg font-semibold text-cream" data-testid="ahead-text">
-            {aheadText(view.people_ahead)}
+      <section className="ticket-paper mt-2 text-center">
+        <div className="px-6 pb-5 pt-6">
+          <p className="text-sm font-medium text-[#5b6476]">Sua senha</p>
+          <p
+            className={`ticket-number mt-1 text-[clamp(6rem,32vw,9rem)] ${finished ? "opacity-40" : ""}`}
+            aria-label={`Sua senha é ${formatTicketNumber(ticket.number)}`}
+            data-testid="ticket-number"
+          >
+            {formatTicketNumber(ticket.number)}
           </p>
-        ) : null}
-
-        {ticket.status === 'waiting' && queue.state !== 'ended' && view.estimated_wait_minutes != null && view.estimated_wait_minutes > 0 ? (
-          <p className="mt-1 text-sm text-cream/70" data-testid="wait-estimate">
-            Espera estimada: <strong className="text-gold-300">{formatWait(view.estimated_wait_minutes)}</strong>
+          <p className="mt-1 text-[15px] text-[#3a4252]">{ticket.name}</p>
+          <p className="mt-3" data-testid="status-line">
+            <span className="inline-flex rounded-full bg-[#141a26] px-3 py-1 text-sm font-semibold text-white">
+              {STATUS_LABEL[ticket.status]}
+            </span>
           </p>
-        ) : null}
-
-        <p className="mt-4 inline-flex items-center gap-2 text-sm text-cream/70" data-testid="status-line">
-          STATUS: <StatusBadge status={ticket.status} />
-          <span className="sr-only">{STATUS_LABEL[ticket.status]}</span>
-        </p>
-      </Card>
+        </div>
+        {finished ? null : (
+          <div className="ticket-perf px-6 py-4 text-[15px] text-[#3a4252]">
+            {waiting && view.people_ahead !== null ? (
+              <p
+                className="text-lg font-bold text-[#141a26]"
+                data-testid="ahead-text"
+              >
+                {aheadText(view.people_ahead)}
+              </p>
+            ) : null}
+            {waiting &&
+            view.estimated_wait_minutes != null &&
+            view.estimated_wait_minutes > 0 ? (
+              <p className="mt-0.5" data-testid="wait-estimate">
+                Espera estimada:{" "}
+                <strong className="text-gold-600">
+                  {formatWait(view.estimated_wait_minutes)}
+                </strong>
+              </p>
+            ) : null}
+            {queue.current_number !== ticket.number ? (
+              <p className={waiting ? "mt-2 text-sm text-[#5b6476]" : ""}>
+                Agora atendendo:{" "}
+                <strong className="text-[#141a26]">
+                  {formatTicketNumber(queue.current_number)}
+                </strong>
+              </p>
+            ) : ticket.status === "called" ? (
+              <p>Pode vir, a cadeira é sua.</p>
+            ) : (
+              <p>Seu atendimento é o atual.</p>
+            )}
+          </div>
+        )}
+      </section>
 
       <AlertBanner alert={alert} />
 
-      {queue.state === 'paused' && !finished ? (
+      {queue.state === "paused" && !finished ? (
         <p className="rounded-xl border border-warn/40 bg-warn/10 px-4 py-3 text-center text-sm text-amber-100">
           A fila está pausada. Sua posição continua garantida.
         </p>
       ) : null}
 
-      {!finished ? (
-        <Card>
-          <dl className="grid grid-cols-2 gap-4 text-center">
-            <div>
-              <dt className="text-xs font-semibold text-cream/55">Em atendimento</dt>
-              <dd className="mt-1 font-display text-4xl font-semibold text-cream">{formatTicketNumber(queue.current_number)}</dd>
-            </div>
-            <div>
-              <dt className="text-xs font-semibold text-cream/55">Sua posição</dt>
-              <dd className="mt-1 font-display text-4xl font-semibold text-cream">
-                {view.position !== null && !called && ticket.status === 'waiting' ? `${view.position}º` : '—'}
-              </dd>
-            </div>
-          </dl>
-        </Card>
-      ) : null}
-
       <div className="flex flex-col gap-3">
+        {waiting ? (
+          soundOn ? (
+            <p
+              className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-ok/10 px-4 text-center text-[15px] text-green-100"
+              data-testid="sound-on"
+            >
+              Aviso ligado. Deixe esta página aberta que o celular toca quando
+              chegar a sua vez.
+            </p>
+          ) : (
+            <Button size="lg" full onClick={enableSound}>
+              Me avisar com som
+            </Button>
+          )
+        ) : null}
         {!finished ? (
-          <Button variant="dark" size="md" full onClick={() => void share()}>
-            Compartilhar / copiar link
+          <Button variant="outline" size="md" full onClick={() => void share()}>
+            Compartilhar link da senha
           </Button>
         ) : null}
-        <Link to={`/b/${view.shop.slug}`} className="text-center text-sm font-semibold text-gold-300 underline underline-offset-4">
+        <Link
+          to={`/b/${view.shop.slug}`}
+          className="inline-flex min-h-11 items-center justify-center text-center text-[15px] font-semibold text-cream/80 underline underline-offset-4"
+        >
           Ver a fila completa
         </Link>
         {view.can_withdraw ? (
@@ -210,34 +331,55 @@ export function TicketPage({ token }: { token: string }) {
         ) : null}
       </div>
 
-      <Modal open={withdrawOpen} title="Desistir da senha?" onClose={() => !withdrawing && setWithdrawOpen(false)}>
+      <Modal
+        open={withdrawOpen}
+        title="Desistir da senha?"
+        onClose={() => !withdrawing && setWithdrawOpen(false)}
+      >
         <div className="space-y-4">
           <p className="text-cream/85">
-            A senha <strong className="text-gold-300">{formatTicketNumber(ticket.number)}</strong> será cancelada e a vez passa para
-            o próximo. Isso não pode ser desfeito: se mudar de ideia, será preciso pegar uma nova senha no fim da fila.
+            A senha{" "}
+            <strong className="text-cream">
+              {formatTicketNumber(ticket.number)}
+            </strong>{" "}
+            será cancelada e a vez passa para o próximo. Se mudar de ideia, será
+            preciso pegar uma nova senha no fim da fila.
           </p>
           {withdrawError ? <ErrorBox message={withdrawError} /> : null}
           <div className="flex flex-col gap-2">
-            <Button variant="danger" size="lg" full loading={withdrawing} onClick={() => void confirmWithdraw()}>
+            <Button
+              variant="danger"
+              size="lg"
+              full
+              loading={withdrawing}
+              onClick={() => void confirmWithdraw()}
+            >
               Sim, desistir
             </Button>
-            <Button variant="ghost" size="lg" full disabled={withdrawing} onClick={() => setWithdrawOpen(false)}>
+            <Button
+              variant="ghost"
+              size="lg"
+              full
+              disabled={withdrawing}
+              onClick={() => setWithdrawOpen(false)}
+            >
               Continuar na fila
             </Button>
           </div>
         </div>
       </Modal>
 
-      <div className="mt-auto flex justify-center pt-2">
-        <LiveDot live={live} />
-      </div>
-      <p className="text-center text-xs text-cream/40">
-        Esta página atualiza sozinha. Guarde este link: ele abre a sua senha mesmo se você fechar o navegador.
+      <p className="mt-auto pt-4 text-center text-xs text-cream/40">
+        Esta página atualiza sozinha. Guarde o link para voltar à sua senha.
       </p>
     </Shell>
   );
 }
 
 function Shell({ children }: { children: ReactNode }) {
-  return <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-5 px-4 pb-10">{children}</main>;
+  return (
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-5 px-5 pb-8">
+      {children}
+    </main>
+  );
 }

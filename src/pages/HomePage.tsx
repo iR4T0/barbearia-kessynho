@@ -2,7 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
 import { TakeTicketForm } from '../components/TakeTicketForm';
-import { ErrorBox, LiveDot } from '../components/ui';
+import { SiteHeader } from '../components/SiteHeader';
+import { ErrorBox } from '../components/ui';
 import { useLiveData } from '../hooks/useLiveData';
 import { getPublicQueue, getTicketByToken } from '../lib/api';
 import { formatTicketNumber, formatWait, pluralize, weekdaysText } from '../lib/format';
@@ -115,19 +116,16 @@ export function HomePage({ slug }: { slug: string }) {
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pb-6">
-      <header className="flex items-center gap-3 pt-6">
-        <img src={data.shop.logo_url ?? '/logo.svg'} alt="" className="size-11 rounded-full object-cover" />
-        <div className="min-w-0">
-          <h1 className="truncate text-lg font-bold leading-tight text-cream">{data.shop.name}</h1>
-          <p className="flex items-center gap-1.5 text-sm text-cream/60">
+      <SiteHeader
+        shop={data.shop}
+        live={live}
+        sub={
+          <p className="flex items-center gap-1.5">
             <span className={`size-2 rounded-full ${state.dot}`} aria-hidden="true" />
             <span className="whitespace-nowrap">{state.label}</span>
           </p>
-        </div>
-        <span className="ml-auto">
-          <LiveDot live={live} />
-        </span>
-      </header>
+        }
+      />
 
       <section className="ticket-paper mt-8 text-center">
         <div className="px-6 pb-6 pt-6">

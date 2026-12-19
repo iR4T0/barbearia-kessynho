@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createAudio, playChime } from '../lib/chime';
 import { useLiveData } from '../hooks/useLiveData';
 import { getPublicQueue } from '../lib/api';
 import { shouldAnnounce, speechText } from '../lib/announce';
@@ -93,8 +94,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
 
   function enableSound() {
     try {
-      const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (Ctx && !audioRef.current) audioRef.current = new Ctx();
+      if (!audioRef.current) audioRef.current = createAudio();
       void audioRef.current?.resume();
       playChime(audioRef.current); // confirma que o som funciona
     } catch {
@@ -221,29 +221,6 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
 
 function Screen({ children }: { children: ReactNode }) {
   return <main className="flex h-dvh w-full flex-col overflow-hidden">{children}</main>;
-}
-
-/** "Dim-dom" curto com o Web Audio (não precisa de arquivo de som). */
-function playChime(ctx: AudioContext | null) {
-  if (!ctx) return;
-  try {
-    const t0 = ctx.currentTime;
-    [880, 659.25].forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = freq;
-      const start = t0 + i * 0.35;
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(0.5, start + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.8);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(start);
-      osc.stop(start + 0.85);
-    });
-  } catch {
-    /* ignora */
-  }
 }
 
 /** Fala o texto em português, se o aparelho tiver voz. */

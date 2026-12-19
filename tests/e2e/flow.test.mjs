@@ -142,7 +142,7 @@ try {
     await A.getByTestId('ticket-number').waitFor();
     eq((await A.getByTestId('ticket-number').innerText()).trim(), '001', 'número');
     eq((await A.getByTestId('ahead-text').innerText()).trim(), 'Ninguém à sua frente.', 'texto de posição');
-    if (!(await text(A)).includes('AGUARDANDO')) throw new Error('falta STATUS: AGUARDANDO');
+    if (!(await A.getByTestId('status-line').innerText()).includes('Aguardando')) throw new Error('falta a situação Aguardando');
     await shot(A, '07-cliente-senha-001');
   });
 

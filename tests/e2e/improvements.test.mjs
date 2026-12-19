@@ -127,6 +127,8 @@ try {
     await takeTicket(C, 'Caio');
     eq((await C.getByTestId('ticket-number').innerText()).trim(), '003', 'número');
     eq((await C.getByTestId('wait-estimate').innerText()).trim(), 'Espera estimada: cerca de 1h', 'estimativa');
+    await C.getByRole('button', { name: 'Me avisar com som' }).click();
+    await C.getByTestId('sound-on').waitFor();
     if (await A.getByTestId('wait-estimate').count()) throw new Error('quem é o próximo não deveria ver estimativa de espera');
     await shot(C, '51-cliente-espera-estimada');
   });
