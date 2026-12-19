@@ -156,31 +156,36 @@ select (public.admin_start_service(t.tid(:'shop_a','2026-12-19',3)))->>'status' 
 select (public.admin_finish_service(t.tid(:'shop_a','2026-12-19',3)))->>'status' as st \gset
 select t.eq('#3 concluida', :'st', 'done');
 
--- Restaurar: volta à posição ORIGINAL (número 2) e é a próxima a ser chamada
+-- Restaurar: quem não apareceu perdeu a vez e volta para o FIM da fila
 select (public.admin_restore_ticket(t.tid(:'shop_a','2026-12-19',2)))->>'status' as st \gset
 select t.eq('restaurar #2', :'st', 'waiting');
 select t.raises('restaurar quem nao esta pulada', format($$select public.admin_restore_ticket(%L)$$, t.tid(:'shop_a','2026-12-19',4)), 'INVALID_TICKET_STATUS');
+:as_anon
+select t.eq('publico: #2 restaurada vai para o fim', (public.get_public_queue('barbearia-a')->'queue'->'next_numbers')::text, '[4, 5, 6, 2]');
+select t.eq('cliente #2 ve 3 pessoas na frente', public.get_ticket_by_token(t.tok(:'shop_a','2026-12-19',2))->>'people_ahead', '3');
+select t.eq('cliente #4 continua o primeiro', public.get_ticket_by_token(t.tok(:'shop_a','2026-12-19',4))->>'people_ahead', '0');
+:as_a
 select (public.admin_call_next(:'shop_a'))->>'number' as n \gset
-select t.eq('apos restaurar, #2 volta na frente (ordem de emissao)', :'n', '2');
+select t.eq('apos restaurar, chama #4 (a #2 perdeu a vez)', :'n', '4');
 
 -- Cancelar em atendimento
-select (public.admin_start_service(t.tid(:'shop_a','2026-12-19',2)))->>'status' as st \gset
-select (public.admin_cancel_ticket(t.tid(:'shop_a','2026-12-19',2), E' Cliente   foi embora\t'))->>'status' as st \gset
+select (public.admin_start_service(t.tid(:'shop_a','2026-12-19',4)))->>'status' as st \gset
+select (public.admin_cancel_ticket(t.tid(:'shop_a','2026-12-19',4), E' Cliente   foi embora\t'))->>'status' as st \gset
 select t.eq('cancelar em atendimento', :'st', 'cancelled');
 :as_anon
-select t.eq('cliente ve cancelamento', public.get_ticket_by_token(t.tok(:'shop_a','2026-12-19',2))->'ticket'->>'status', 'cancelled');
-select t.eq('cliente ve o motivo', public.get_ticket_by_token(t.tok(:'shop_a','2026-12-19',2))->'ticket'->>'cancel_reason', 'Cliente foi embora');
+select t.eq('cliente ve cancelamento', public.get_ticket_by_token(t.tok(:'shop_a','2026-12-19',4))->'ticket'->>'status', 'cancelled');
+select t.eq('cliente ve o motivo', public.get_ticket_by_token(t.tok(:'shop_a','2026-12-19',4))->'ticket'->>'cancel_reason', 'Cliente foi embora');
 :as_a
-select t.raises('cancelar de novo', format($$select public.admin_cancel_ticket(%L)$$, t.tid(:'shop_a','2026-12-19',2)), 'INVALID_TICKET_STATUS');
+select t.raises('cancelar de novo', format($$select public.admin_cancel_ticket(%L)$$, t.tid(:'shop_a','2026-12-19',4)), 'INVALID_TICKET_STATUS');
 
 \echo '--- Encerrar expediente ---'
 select (public.admin_call_next(:'shop_a'))->>'number' as n \gset
-select t.eq('chamar #4', :'n', '4');
+select t.eq('chamar #5', :'n', '5');
 select t.raises('nao encerra com atendimento em andamento', format($$select public.admin_close_queue(%L)$$, :'shop_a'), 'ACTIVE_TICKET_IN_PROGRESS');
-select (public.admin_skip_ticket(t.tid(:'shop_a','2026-12-19',4)))->>'status' as st \gset
+select (public.admin_skip_ticket(t.tid(:'shop_a','2026-12-19',5)))->>'status' as st \gset
 select (public.admin_close_queue(:'shop_a')) as c \gset
 select t.eq('encerrar expediente', (:'c'::jsonb)->>'status', 'closed');
-select t.eq('encerrar cancela quem ainda aguardava (#4 pulada, #5, #6)', (:'c'::jsonb)->>'cancelled', '3');
+select t.eq('encerrar cancela quem ainda aguardava (#5 pulada, #6, #2)', (:'c'::jsonb)->>'cancelled', '3');
 select t.raises('encerrar de novo', format($$select public.admin_close_queue(%L)$$, :'shop_a'), 'QUEUE_CLOSED');
 select t.raises('chamar com fila encerrada', format($$select public.admin_call_next(%L)$$, :'shop_a'), 'QUEUE_CLOSED');
 select t.raises('presencial com fila encerrada', format($$select public.admin_add_walkin(%L,'X Y',null)$$, :'shop_a'), 'QUEUE_CLOSED');

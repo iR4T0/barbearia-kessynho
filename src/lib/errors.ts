@@ -9,6 +9,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   SHOP_NOT_FOUND: 'Barbearia não encontrada. Confira o endereço do link.',
   NOT_OPERATING_DAY: 'Hoje não há retirada de senhas. Confira os dias de atendimento na página inicial.',
   QUEUE_NOT_OPEN: 'A fila ainda não foi aberta.',
+  START_NUMBER_LOCKED: 'Já saiu senha hoje, então o número inicial não pode mais mudar.',
+  INVALID_START_NUMBER: 'Use um número de 1 a 9999.',
   QUEUE_CLOSED: 'O expediente já foi encerrado.',
   QUEUE_PAUSED: 'A fila está pausada no momento.',
   QUEUE_FULL: 'A fila atingiu o limite de senhas aguardando. Fale com o barbeiro.',

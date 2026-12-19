@@ -96,4 +96,28 @@ select t.raises('anon nao altera a barbearia', $$update public.barbershops set i
 :as_root
 select t.raises('whatsapp com espaco recusado', $$update public.barbershops set whatsapp = '28 9999-0000' where slug = 'barbearia-a'$$, 'check');
 
+
+\echo '--- Número inicial da senha (0009) ---'
+:as_root
+select t.at('2027-01-30 08:00:00-03');
+:as_a
+select public.admin_open_queue(:'shop_a', 250) as x \gset
+:as_anon
+select public.issue_ticket_online('barbearia-a', 'Papel Um', null, null) as p1 \gset
+select t.eq('fila aberta em 250: primeira senha e 250', (:'p1'::jsonb)->'ticket'->>'number', '250');
+select t.eq('emitidas conta senhas, nao o numero', public.get_public_queue('barbearia-a')->'queue'->>'issued_count', '1');
+:as_a
+select t.raises('nao muda o numero depois de emitir', format($$select public.admin_set_start_number(%L, 300)$$, :'shop_a'), 'START_NUMBER_LOCKED');
+select t.raises('numero invalido', format($$select public.admin_set_start_number(%L, 0)$$, :'shop_a'), 'INVALID_START_NUMBER');
+:as_anon
+select t.raises('anon nao define numero', format($$select public.admin_set_start_number(%L, 10)$$, :'shop_a'), 'permission denied');
+:as_root
+select t.at('2027-02-06 08:00:00-03');
+:as_a
+select public.admin_open_queue(:'shop_a') as x \gset
+select (public.admin_set_start_number(:'shop_a', 280))->>'next_number' as nn \gset
+select t.eq('corrige o numero com a fila vazia', :'nn', '280');
+select (public.admin_add_walkin(:'shop_a', 'Balcao', null))->>'number' as wn \gset
+select t.eq('presencial segue o numero escolhido', :'wn', '280');
+
 \echo 'MELHORIAS: TODOS OS TESTES PASSARAM'

@@ -220,6 +220,22 @@ try {
     eq((await p.getByTestId('wait-estimate').innerText()).trim(), 'Espera estimada: cerca de 20 min', 'estimativa aprendida');
     await p.context().close();
   });
+
+  await step('Outro sábado: barbeiro escolhe começar na senha 250 (continua as senhas de papel)', async () => {
+    await setTime('2027-01-30 08:00:00-03');
+    await admin.reload();
+    await admin.getByRole('button', { name: 'Abrir fila' }).waitFor();
+    await admin.getByLabel('Primeira senha de hoje').fill('250');
+    await admin.getByRole('button', { name: 'Abrir fila' }).click();
+    await admin.getByTestId('queue-status').getByText('Aberta').waitFor();
+    await shot(admin, '25-admin-numero-inicial');
+    const p = await newPage(mobile);
+    await takeTicket(p, 'Papel');
+    eq((await p.getByTestId('ticket-number').innerText()).trim(), '250', 'primeira senha');
+    await admin.getByTestId('ticket-row-250').waitFor(RT);
+    if (await admin.getByLabel('Primeira senha de hoje').count()) throw new Error('campo do número deveria sumir depois da 1ª senha');
+    await p.context().close();
+  });
 } catch {
   /* mensagem já impressa em step() */
 }

@@ -50,7 +50,12 @@ export const adminDashboard = (shopId: string) => rpc<AdminDashboard>('admin_das
 export const adminHistory = (shopId: string, limit = 50) =>
   rpc<HistoryEntry[]>('admin_get_history', { p_shop: shopId, p_limit: limit });
 
-export const adminOpenQueue = (shopId: string) => rpc('admin_open_queue', { p_shop: shopId });
+export const adminOpenQueue = (shopId: string, startNumber?: number | null) =>
+  startNumber && startNumber > 1
+    ? rpc('admin_open_queue', { p_shop: shopId, p_start_number: startNumber })
+    : rpc('admin_open_queue', { p_shop: shopId });
+export const adminSetStartNumber = (shopId: string, startNumber: number) =>
+  rpc('admin_set_start_number', { p_shop: shopId, p_start: startNumber });
 export const adminPauseQueue = (shopId: string) => rpc('admin_pause_queue', { p_shop: shopId });
 export const adminResumeQueue = (shopId: string) => rpc('admin_resume_queue', { p_shop: shopId });
 export const adminCloseQueue = (shopId: string) => rpc('admin_close_queue', { p_shop: shopId });

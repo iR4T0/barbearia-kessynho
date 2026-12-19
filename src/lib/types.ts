@@ -85,6 +85,8 @@ export interface AdminMe {
 export interface AdminTicket {
   id: string;
   number: number;
+  /** Ordem na fila (quem perdeu a vez e voltou vai para o fim). */
+  pos?: number;
   name: string;
   phone: string | null;
   source: TicketSource;

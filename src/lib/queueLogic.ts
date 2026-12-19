@@ -62,7 +62,7 @@ export function getTrackerAlert(view: TicketView): TrackerAlert {
       return {
         level: 'skipped',
         title: 'Sua senha foi pulada',
-        message: 'Você não estava presente quando foi chamado. Fale com o barbeiro para voltar à fila.',
+        message: 'Você não estava presente quando foi chamado e perdeu a vez. Fale com o barbeiro: você volta para o fim da fila.',
       };
     case 'cancelled':
       return {
@@ -114,7 +114,8 @@ const HISTORY_LABEL: Record<string, string> = {
   service_started: 'Atendimento iniciado',
   service_finished: 'Atendimento finalizado',
   ticket_skipped: 'Senha pulada',
-  ticket_restored: 'Senha reativada',
+  ticket_restored: 'Senha voltou para o fim da fila',
+  start_number_set: 'Número inicial definido',
   ticket_cancelled: 'Senha cancelada',
   ticket_withdrawn: 'Cliente desistiu',
 };

@@ -5,10 +5,11 @@ import { HistoryPanel } from '../components/admin/HistoryPanel';
 import { StatCard } from '../components/admin/StatCard';
 import { TicketRow } from '../components/admin/TicketRow';
 import { useToast } from '../components/Toast';
-import { Card, ErrorBox, LiveDot, StatusBadge } from '../components/ui';
+import { Card, ErrorBox, inputClass, LiveDot, StatusBadge } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
 import { useLiveData } from '../hooks/useLiveData';
 import {
+  adminSetStartNumber,
   adminAddWalkin,
   adminCallNext,
   adminCancelTicket,
@@ -86,6 +87,7 @@ const ACTIVE = ['waiting', 'called', 'in_service', 'skipped'];
 function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
   const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
+  const [startNumber, setStartNumber] = useState(1);
   const [filter, setFilter] = useState<Filter>('queue');
   const [walkinOpen, setWalkinOpen] = useState(false);
   const [cancelTarget, setCancelTarget] = useState<AdminTicket | null>(null);
@@ -129,7 +131,9 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
 
   const q = data.queue;
   const status = q?.status ?? null;
-  const { counts, current, tickets } = data;
+  const { counts, current } = data;
+  // Ordem real da fila (quem perdeu a vez e voltou fica no fim)
+  const tickets = [...data.tickets].sort((a, b) => (a.pos ?? a.number) - (b.pos ?? b.number));
   const nextWaiting = tickets.find((t) => t.status === 'waiting') ?? null;
   const isBusy = busy !== null;
   const canCall = status === 'open' && !current && nextWaiting !== null;
@@ -302,8 +306,21 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
             ) : null}
 
             <div className="mt-4 grid gap-2">
+              {(status === null || (status !== 'closed' && counts.issued === 0)) && data.weekday_allowed ? (
+                <StartNumberField
+                  key={q?.id ?? 'novo'}
+                  initial={q ? q.last_number + 1 : startNumber}
+                  onChange={setStartNumber}
+                  onSave={
+                    q
+                      ? (n) => void run('start-number', () => adminSetStartNumber(shop.id, n), `A primeira senha de hoje será ${formatTicketNumber(n)}.`)
+                      : undefined
+                  }
+                  busy={busy === 'start-number'}
+                />
+              ) : null}
               {status === null || status === 'closed' ? (
-                <Button size="lg" full disabled={isBusy || !data.weekday_allowed} loading={busy === 'open'} onClick={() => void run('open', () => adminOpenQueue(shop.id), status === 'closed' ? 'Fila reaberta.' : 'Fila aberta. Clientes já podem retirar senhas.')}>
+                <Button size="lg" full disabled={isBusy || !data.weekday_allowed} loading={busy === 'open'} onClick={() => void run('open', () => adminOpenQueue(shop.id, status === null ? startNumber : null), status === 'closed' ? 'Fila reaberta.' : `Fila aberta, começando na senha ${formatTicketNumber(startNumber)}.`)}>
                   Abrir fila
                 </Button>
               ) : null}
@@ -360,7 +377,7 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
                   busy={isBusy}
                   shopName={shop.name}
                   onSkip={(x) => void run(`skip-${x.id}`, () => adminSkipTicket(x.id), `Senha ${formatTicketNumber(x.number)} pulada.`)}
-                  onRestore={(x) => void run(`restore-${x.id}`, () => adminRestoreTicket(x.id), `Senha ${formatTicketNumber(x.number)} voltou à fila.`)}
+                  onRestore={(x) => void run(`restore-${x.id}`, () => adminRestoreTicket(x.id), `Senha ${formatTicketNumber(x.number)} voltou para o fim da fila.`)}
                   onCancel={setCancelTarget}
                   onCopyLink={(x) => void copyLink(x)}
                 />
@@ -402,5 +419,49 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
         }}
       />
     </main>
+  );
+}
+
+/** Número da primeira senha do dia (o barbeiro continua a sequência das senhas de papel). */
+function StartNumberField({
+  initial,
+  onChange,
+  onSave,
+  busy,
+}: {
+  initial: number;
+  onChange: (n: number) => void;
+  onSave?: (n: number) => void;
+  busy: boolean;
+}) {
+  const [value, setValue] = useState(String(initial));
+  const n = Number.parseInt(value, 10);
+  const valid = Number.isInteger(n) && n >= 1 && n <= 9999;
+  return (
+    <div className="rounded-xl bg-white/5 p-3">
+      <label htmlFor="start-number" className="block text-sm font-semibold text-cream">
+        Primeira senha de hoje
+      </label>
+      <div className="mt-2 flex gap-2">
+        <input
+          id="start-number"
+          inputMode="numeric"
+          className={`${inputClass} w-32 text-center text-lg font-bold`}
+          value={value}
+          onChange={(e) => {
+            const v = e.target.value.replace(/\D/g, '').slice(0, 4);
+            setValue(v);
+            const x = Number.parseInt(v, 10);
+            if (x >= 1) onChange(x);
+          }}
+        />
+        {onSave ? (
+          <Button variant="dark" disabled={!valid || busy || n === initial} loading={busy} onClick={() => valid && onSave(n)}>
+            Salvar
+          </Button>
+        ) : null}
+      </div>
+      <p className="mt-1.5 text-xs text-cream/55">Continue de onde parou nas senhas de papel. Dá para mudar até sair a primeira senha.</p>
+    </div>
   );
 }

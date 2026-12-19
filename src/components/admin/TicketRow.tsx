@@ -53,8 +53,8 @@ export function TicketRow({ ticket: t, busy, shopName, onSkip, onCancel, onResto
             </Button>
           ) : null}
           {t.status === 'skipped' ? (
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => onRestore(t)}>
-              Reativar
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => onRestore(t)} title="Quem não apareceu perdeu a vez: volta para o fim da fila">
+              Voltar para o fim
             </Button>
           ) : null}
           {t.status !== 'in_service' && t.status !== 'called' ? (

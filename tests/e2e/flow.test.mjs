@@ -266,13 +266,13 @@ try {
   });
 
   // ------------------------------------------------------------------ pular / reativar
-  await step('Chamar 002 e PULAR: B vê "Sua senha foi pulada"; REATIVAR devolve à posição original', async () => {
+  await step('Chamar 002 e PULAR: B vê "Sua senha foi pulada"; ao voltar, B perde a vez e vai para o fim', async () => {
     await admin.getByRole('button', { name: 'Chamar próximo' }).click();
     await B.getByText('É sua vez!').waitFor(RT);
     await admin.getByRole('button', { name: 'Pular senha' }).click();
     await B.getByText('Sua senha foi pulada').waitFor(RT);
-    await admin.getByTestId('ticket-row-2').getByRole('button', { name: 'Reativar' }).click();
-    await B.getByText('Você é o próximo!').waitFor(RT);
+    await admin.getByTestId('ticket-row-2').getByRole('button', { name: 'Voltar para o fim' }).click();
+    await B.getByTestId('ahead-text').getByText('Você tem 2 pessoas à sua frente.').waitFor(RT);
   });
 
   // ------------------------------------------------------------------ cancelar
@@ -284,8 +284,9 @@ try {
     eq((await admin.getByTestId('stat-cancelled').innerText()).replace(/\D/g, ''), '1', 'cancelados');
   });
 
-  await step('C (004) agora tem 1 pessoa à frente em tempo real', async () => {
-    await C.getByText('Você tem 1 pessoa à sua frente.').waitFor(RT);
+  await step('C (004) passa a ser o primeiro e B (002), que perdeu a vez, fica atrás', async () => {
+    await C.getByTestId('ahead-text').getByText('Ninguém à sua frente.').waitFor(RT);
+    await B.getByTestId('ahead-text').getByText('Você tem 1 pessoa à sua frente.').waitFor(RT);
   });
 
   // ------------------------------------------------------------------ pausar
