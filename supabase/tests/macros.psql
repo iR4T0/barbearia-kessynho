@@ -1,0 +1,9 @@
+\set ON_ERROR_STOP on
+\set u_a '00000000-0000-0000-0000-0000000000a1'
+\set u_b '00000000-0000-0000-0000-0000000000b2'
+\set u_c '00000000-0000-0000-0000-0000000000c3'
+\set as_root 'reset role;'
+\set as_anon 'reset role; select t.claims(''{"role":"anon"}''); set role anon;'
+\set as_a 'reset role; select t.claims(''{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}''); set role authenticated;'
+\set as_b 'reset role; select t.claims(''{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}''); set role authenticated;'
+\set as_c 'reset role; select t.claims(''{"sub":"00000000-0000-0000-0000-0000000000c3","role":"authenticated"}''); set role authenticated;'

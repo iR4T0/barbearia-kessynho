@@ -1,0 +1,121 @@
+// Tipos que espelham o JSON devolvido pelas funções RPC (ver supabase/migrations).
+
+export type QueueState = 'closed_day' | 'not_started' | 'open' | 'paused' | 'ended';
+export type TicketQueueState = 'open' | 'paused' | 'ended';
+export type QueueStatus = 'open' | 'paused' | 'closed';
+export type TicketStatus = 'waiting' | 'called' | 'in_service' | 'done' | 'skipped' | 'cancelled';
+export type TicketSource = 'online' | 'walk_in';
+
+export interface ShopInfo {
+  id: string;
+  name: string;
+  slug: string;
+  logo_url: string | null;
+}
+
+// --- Cliente --------------------------------------------------------------
+
+export interface PublicQueue {
+  found: true;
+  shop: ShopInfo;
+  state: QueueState;
+  queue: {
+    id: string;
+    date: string;
+    current_number: number | null;
+    waiting_count: number;
+    issued_count: number;
+    done_count: number;
+    next_numbers: number[];
+  } | null;
+  operating_weekdays: number[];
+  alert_threshold: number;
+}
+
+export interface NotFound {
+  found: false;
+}
+
+export interface TicketView {
+  found: true;
+  token: string;
+  shop: ShopInfo;
+  queue: {
+    id: string;
+    date: string;
+    state: TicketQueueState;
+    current_number: number | null;
+  };
+  ticket: {
+    number: number;
+    name: string;
+    status: TicketStatus;
+    source: TicketSource;
+    issued_at: string;
+    called_at: string | null;
+    finished_at: string | null;
+    cancel_reason: string | null;
+  };
+  people_ahead: number | null;
+  position: number | null;
+  alert_threshold: number;
+}
+
+// --- Barbeiro -------------------------------------------------------------
+
+export interface AdminMe {
+  barbershop: ShopInfo;
+  role: 'owner' | 'barber';
+}
+
+export interface AdminTicket {
+  id: string;
+  number: number;
+  name: string;
+  phone: string | null;
+  source: TicketSource;
+  status: TicketStatus;
+  issued_at: string;
+  called_at: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  cancel_reason: string | null;
+  token: string;
+}
+
+export interface AdminCounts {
+  issued: number;
+  waiting: number;
+  called: number;
+  in_service: number;
+  done: number;
+  skipped: number;
+  cancelled: number;
+}
+
+export interface AdminDashboard {
+  barbershop: ShopInfo;
+  timezone: string;
+  weekday_allowed: boolean;
+  queue: {
+    id: string;
+    date: string;
+    status: QueueStatus;
+    last_number: number;
+    opened_at: string;
+    paused_at: string | null;
+    closed_at: string | null;
+  } | null;
+  counts: AdminCounts;
+  current: AdminTicket | null;
+  tickets: AdminTicket[];
+}
+
+export interface HistoryEntry {
+  id: number;
+  action: string;
+  actor_type: 'barber' | 'customer' | 'system';
+  number: number | null;
+  details: Record<string, unknown>;
+  created_at: string;
+}

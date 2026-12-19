@@ -1,0 +1,25 @@
+// Rotas do app (puro, sem React: fácil de testar).
+
+export type Route =
+  | { name: 'home' }
+  | { name: 'shop'; slug: string }
+  | { name: 'ticket'; token: string }
+  | { name: 'admin' }
+  | { name: 'adminLogin' }
+  | { name: 'notFound' };
+
+/** Função pura (testável): caminho -> rota. */
+export function matchRoute(pathname: string): Route {
+  const path = pathname.replace(/\/+$/, '') || '/';
+  if (path === '/') return { name: 'home' };
+  if (path === '/admin') return { name: 'admin' };
+  if (path === '/admin/login') return { name: 'adminLogin' };
+
+  const ticket = path.match(/^\/senha\/([0-9a-f]{64})$/);
+  if (ticket?.[1]) return { name: 'ticket', token: ticket[1] };
+
+  const shop = path.match(/^\/b\/([a-z0-9]+(?:-[a-z0-9]+)*)$/);
+  if (shop?.[1]) return { name: 'shop', slug: shop[1] };
+
+  return { name: 'notFound' };
+}

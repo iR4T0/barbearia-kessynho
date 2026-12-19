@@ -1,0 +1,64 @@
+// Tradução dos códigos de erro do banco (mensagens em MAIÚSCULAS) para português.
+
+export const ERROR_MESSAGES: Record<string, string> = {
+  NOT_CONFIGURED: 'O sistema ainda não foi configurado (faltam as variáveis do Supabase).',
+  NETWORK: 'Sem conexão com o servidor. Verifique a internet e tente de novo.',
+  UNKNOWN: 'Algo deu errado. Tente novamente em instantes.',
+  INVALID_NAME: 'Informe um nome com 2 a 60 letras.',
+  INVALID_PHONE: 'Telefone inválido. Use DDD + número, por exemplo (71) 99999-0000.',
+  SHOP_NOT_FOUND: 'Barbearia não encontrada. Confira o endereço do link.',
+  NOT_OPERATING_DAY: 'Hoje não há retirada de senhas. O atendimento por senha acontece aos sábados.',
+  QUEUE_NOT_OPEN: 'A fila ainda não foi aberta.',
+  QUEUE_CLOSED: 'O expediente já foi encerrado.',
+  QUEUE_PAUSED: 'A fila está pausada no momento.',
+  QUEUE_FULL: 'A fila atingiu o limite de senhas aguardando. Fale com o barbeiro.',
+  TOO_MANY_REQUESTS: 'Muitas senhas sendo retiradas agora. Aguarde alguns segundos e tente de novo.',
+  PHONE_ALREADY_HAS_TICKET: 'Já existe uma senha ativa para este telefone. Se for a sua, abra o link de acompanhamento que você recebeu ou fale com o barbeiro.',
+  NOT_AUTHORIZED: 'Você não tem permissão para fazer isso.',
+  ACTIVE_TICKET_IN_PROGRESS: 'Já existe um atendimento em andamento. Finalize ou cancele antes de continuar.',
+  NO_WAITING_TICKETS: 'Não há ninguém aguardando na fila.',
+  INVALID_TICKET_STATUS: 'Esta senha mudou de situação. A tela foi atualizada, confira e tente de novo.',
+  INVALID_QUEUE_STATUS: 'A fila já mudou de situação. A tela foi atualizada.',
+  TICKET_NOT_FOUND: 'Senha não encontrada.',
+  INVALID_TIMEZONE: 'Fuso horário inválido.',
+};
+
+export class ApiError extends Error {
+  readonly code: string;
+  constructor(code: string, message?: string) {
+    super(message ?? ERROR_MESSAGES[code] ?? ERROR_MESSAGES.UNKNOWN);
+    this.name = 'ApiError';
+    this.code = code;
+  }
+}
+
+interface ErrorLike {
+  message?: unknown;
+  code?: unknown;
+  details?: unknown;
+}
+
+/** Converte qualquer erro (supabase-js, fetch, etc.) em ApiError com código conhecido. */
+export function toApiError(err: unknown): ApiError {
+  if (err instanceof ApiError) return err;
+
+  const e = (typeof err === 'object' && err !== null ? err : {}) as ErrorLike;
+  const message = typeof e.message === 'string' ? e.message : '';
+  const sqlCode = typeof e.code === 'string' ? e.code : '';
+
+  // A mensagem do banco é exatamente o código (ex.: "QUEUE_PAUSED")
+  const known = message.match(/[A-Z][A-Z_]{3,}/g)?.find((c) => c in ERROR_MESSAGES);
+  if (known) return new ApiError(known);
+
+  if (sqlCode === '42501' || /permission denied|not authorized|jwt/i.test(message)) {
+    return new ApiError('NOT_AUTHORIZED');
+  }
+  if (/failed to fetch|networkerror|load failed|network request failed/i.test(message)) {
+    return new ApiError('NETWORK');
+  }
+  return new ApiError('UNKNOWN');
+}
+
+export function friendlyMessage(err: unknown): string {
+  return toApiError(err).message;
+}

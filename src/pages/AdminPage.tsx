@@ -1,0 +1,390 @@
+import { useEffect, useState } from 'react';
+import { Button } from '../components/Button';
+import { CancelDialog, CloseQueueDialog, WalkinDialog } from '../components/admin/Dialogs';
+import { HistoryPanel } from '../components/admin/HistoryPanel';
+import { StatCard } from '../components/admin/StatCard';
+import { TicketRow } from '../components/admin/TicketRow';
+import { useToast } from '../components/Toast';
+import { Card, ErrorBox, LiveDot, StatusBadge } from '../components/ui';
+import { useAuth } from '../hooks/useAuth';
+import { useLiveData } from '../hooks/useLiveData';
+import {
+  adminAddWalkin,
+  adminCallNext,
+  adminCancelTicket,
+  adminCloseQueue,
+  adminDashboard,
+  adminFinishService,
+  adminMe,
+  adminOpenQueue,
+  adminPauseQueue,
+  adminRestoreTicket,
+  adminResumeQueue,
+  adminSkipTicket,
+  adminStartService,
+} from '../lib/api';
+import { friendlyMessage } from '../lib/errors';
+import { formatQueueDate, formatStoredPhone, formatTicketNumber, whatsappLink } from '../lib/format';
+import { Link, navigate } from '../lib/router';
+import type { AdminDashboard, AdminMe, AdminTicket, ShopInfo } from '../lib/types';
+
+export function AdminPage() {
+  const auth = useAuth();
+  const [me, setMe] = useState<AdminMe | null>(null);
+  const [meError, setMeError] = useState<string | null>(null);
+  const userId = auth.session?.user.id ?? null;
+
+  useEffect(() => {
+    document.title = 'Painel do barbeiro';
+  }, []);
+
+  // Rota protegida (a proteção real é feita pelo banco: RLS + checagem em cada função)
+  useEffect(() => {
+    if (!auth.loading && !auth.session) navigate('/admin/login', { replace: true });
+  }, [auth.loading, auth.session]);
+
+  useEffect(() => {
+    if (!userId) {
+      setMe(null);
+      setMeError(null);
+      return;
+    }
+    let cancelled = false;
+    adminMe()
+      .then((m) => !cancelled && setMe(m))
+      .catch((e) => !cancelled && setMeError(friendlyMessage(e)));
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  if (auth.loading || (userId && !me && !meError)) {
+    return <p className="py-24 text-center text-cream/60">Carregando painel…</p>;
+  }
+  if (!auth.session) return null;
+
+  if (meError || !me) {
+    return (
+      <main className="mx-auto max-w-sm px-4 py-16">
+        <Card className="space-y-4 text-center">
+          <h1 className="font-display text-2xl font-semibold uppercase text-gold-300">Sem acesso</h1>
+          <p className="text-sm text-cream/80">{meError ?? 'Esta conta não pertence à equipe da barbearia.'}</p>
+          <Button variant="outline" full onClick={() => void auth.signOut()}>
+            Sair
+          </Button>
+        </Card>
+      </main>
+    );
+  }
+
+  return <Panel shop={me.barbershop} onSignOut={() => void auth.signOut()} />;
+}
+
+type Filter = 'queue' | 'done' | 'cancelled' | 'all';
+const ACTIVE = ['waiting', 'called', 'in_service', 'skipped'];
+
+function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [filter, setFilter] = useState<Filter>('queue');
+  const [walkinOpen, setWalkinOpen] = useState(false);
+  const [cancelTarget, setCancelTarget] = useState<AdminTicket | null>(null);
+  const [closeOpen, setCloseOpen] = useState(false);
+
+  const { data, error, loading, live, refresh } = useLiveData<AdminDashboard>({
+    fetcher: () => adminDashboard(shop.id),
+    channel: `admin:${shop.id}`,
+    subs: [
+      { table: 'tickets', filter: `barbershop_id=eq.${shop.id}` },
+      { table: 'queues', filter: `barbershop_id=eq.${shop.id}` },
+    ],
+    pollMs: 12000,
+  });
+
+  /** Executa uma ação, mostra o resultado e SEMPRE atualiza a tela (mesmo em erro). */
+  async function run(key: string, action: () => Promise<unknown>, success?: string): Promise<boolean> {
+    if (busy) return false;
+    setBusy(key);
+    try {
+      await action();
+      if (success) toast.show(success, 'success');
+      return true;
+    } catch (e) {
+      toast.show(friendlyMessage(e), 'error');
+      return false;
+    } finally {
+      await refresh();
+      setBusy(null);
+    }
+  }
+
+  if (loading && !data) return <p className="py-24 text-center text-cream/60">Carregando painel…</p>;
+  if (!data) {
+    return (
+      <main className="mx-auto max-w-md px-4 py-16">
+        <ErrorBox message={error?.message ?? 'Não foi possível carregar o painel.'} onRetry={() => void refresh()} />
+      </main>
+    );
+  }
+
+  const q = data.queue;
+  const status = q?.status ?? null;
+  const { counts, current, tickets } = data;
+  const nextWaiting = tickets.find((t) => t.status === 'waiting') ?? null;
+  const isBusy = busy !== null;
+  const canCall = status === 'open' && !current && nextWaiting !== null;
+
+  const callHint = !q
+    ? 'Abra a fila para começar.'
+    : status === 'paused'
+      ? 'Fila pausada: retome para chamar o próximo.'
+      : status === 'closed'
+        ? 'Expediente encerrado.'
+        : current
+          ? 'Finalize ou cancele o atendimento atual para chamar o próximo.'
+          : nextWaiting
+            ? `Próxima: ${formatTicketNumber(nextWaiting.number)} — ${nextWaiting.name}`
+            : 'Ninguém aguardando.';
+
+  const visible = tickets.filter((t) =>
+    filter === 'all' ? true : filter === 'queue' ? ACTIVE.includes(t.status) : filter === 'done' ? t.status === 'done' : t.status === 'cancelled',
+  );
+
+  const copyLink = async (t: AdminTicket) => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/senha/${t.token}`);
+      toast.show(`Link da senha ${formatTicketNumber(t.number)} copiado.`, 'success');
+    } catch {
+      toast.show('Não foi possível copiar o link.', 'error');
+    }
+  };
+
+  const filters: { id: Filter; label: string; n: number }[] = [
+    { id: 'queue', label: 'Em fila', n: counts.waiting + counts.called + counts.in_service + counts.skipped },
+    { id: 'done', label: 'Atendidas', n: counts.done },
+    { id: 'cancelled', label: 'Canceladas', n: counts.cancelled },
+    { id: 'all', label: 'Todas', n: counts.issued },
+  ];
+
+  return (
+    <main className="mx-auto w-full max-w-5xl px-4 pb-16">
+      {/* Cabeçalho */}
+      <header className="flex flex-wrap items-center justify-between gap-3 py-5">
+        <div className="flex items-center gap-3">
+          <img src={shop.logo_url ?? '/logo.svg'} alt="" className="size-12 rounded-full" />
+          <div>
+            <h1 className="font-display text-2xl font-semibold uppercase tracking-wider text-cream">{shop.name}</h1>
+            <p className="flex items-center gap-3 text-sm text-cream/60">
+              <span>{q ? formatQueueDate(q.date) : 'Painel do barbeiro'}</span>
+              <LiveDot live={live} />
+            </p>
+          </div>
+        </div>
+        <div className="flex gap-2">
+          <Link to={`/b/${shop.slug}`} className="inline-flex min-h-10 items-center rounded-xl px-3 text-sm font-semibold text-gold-300 underline underline-offset-4">
+            Página do cliente
+          </Link>
+          <Button size="sm" variant="ghost" onClick={onSignOut}>
+            Sair
+          </Button>
+        </div>
+      </header>
+
+      {error ? <div className="mb-4"><ErrorBox message={error.message} onRetry={() => void refresh()} /></div> : null}
+
+      {/* Indicadores */}
+      <section aria-label="Indicadores" className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <StatCard label="Senhas emitidas" value={counts.issued} testId="stat-issued" />
+        <StatCard label="Aguardando" value={counts.waiting} testId="stat-waiting" />
+        <StatCard label="Atendidos" value={counts.done} testId="stat-done" />
+        <StatCard label="Cancelados" value={counts.cancelled} testId="stat-cancelled" />
+        <StatCard label="Senha atual" value={formatTicketNumber(current?.number)} highlight testId="stat-current" />
+      </section>
+
+      <div className="mt-5 grid gap-5 lg:grid-cols-2">
+        <div className="space-y-5">
+          {/* Atendimento */}
+          <Card>
+            <h2 className="font-display text-lg font-semibold uppercase tracking-wide text-gold-300">Atendimento</h2>
+            {current ? (
+              <div className="mt-3 space-y-4" data-testid="current-card">
+                <div className="flex items-center gap-4">
+                  <span className="ticket-number text-7xl">{formatTicketNumber(current.number)}</span>
+                  <div className="min-w-0">
+                    <p className="truncate text-lg font-semibold">{current.name}</p>
+                    <StatusBadge status={current.status} />
+                    {current.phone ? (
+                      <p className="mt-1 text-sm">
+                        <a
+                          className="text-gold-300 underline underline-offset-2"
+                          href={whatsappLink(current.phone, `Olá ${current.name}! Sua vez na ${shop.name}.`)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {formatStoredPhone(current.phone)}
+                        </a>
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+                <div className="grid gap-2">
+                  {current.status === 'called' ? (
+                    <Button size="lg" full disabled={isBusy} loading={busy === 'start'} onClick={() => void run('start', () => adminStartService(current.id), `Atendimento da senha ${formatTicketNumber(current.number)} iniciado.`)}>
+                      Iniciar atendimento
+                    </Button>
+                  ) : (
+                    <Button size="lg" full disabled={isBusy} loading={busy === 'finish'} onClick={() => void run('finish', () => adminFinishService(current.id), `Senha ${formatTicketNumber(current.number)} finalizada.`)}>
+                      Finalizar atendimento
+                    </Button>
+                  )}
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button variant="outline" disabled={isBusy || current.status !== 'called'} loading={busy === 'skip'} onClick={() => void run('skip', () => adminSkipTicket(current.id), `Senha ${formatTicketNumber(current.number)} pulada.`)}>
+                      Pular senha
+                    </Button>
+                    <Button variant="danger" disabled={isBusy} onClick={() => setCancelTarget(current)}>
+                      Cancelar senha
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <p className="mt-3 text-cream/70" data-testid="no-current">Nenhum atendimento em andamento.</p>
+            )}
+
+            <div className="mt-4 space-y-2 border-t border-white/8 pt-4">
+              <Button
+                size="lg"
+                full
+                disabled={!canCall || isBusy}
+                loading={busy === 'call'}
+                onClick={() =>
+                  void run('call', async () => {
+                    const t = await adminCallNext(shop.id);
+                    toast.show(`Chamando a senha ${formatTicketNumber(t.number)} — ${t.name}`, 'success');
+                  })
+                }
+              >
+                Chamar próximo
+              </Button>
+              <p className="text-center text-sm text-cream/60" data-testid="call-hint">{callHint}</p>
+            </div>
+          </Card>
+
+          {/* Controle da fila */}
+          <Card>
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-lg font-semibold uppercase tracking-wide text-gold-300">Fila</h2>
+              <span data-testid="queue-status" className="text-sm font-semibold uppercase tracking-wider text-cream/80">
+                {status === 'open' ? '● Aberta' : status === 'paused' ? '● Pausada' : status === 'closed' ? '● Encerrada' : '○ Não aberta'}
+              </span>
+            </div>
+
+            {!q && !data.weekday_allowed ? (
+              <p className="mt-3 rounded-lg border border-white/10 bg-white/5 p-3 text-sm text-cream/75">
+                Hoje não é dia de atendimento por senha. A fila só pode ser aberta nos dias de funcionamento.
+              </p>
+            ) : null}
+
+            <div className="mt-4 grid gap-2">
+              {status === null || status === 'closed' ? (
+                <Button size="lg" full disabled={isBusy || !data.weekday_allowed} loading={busy === 'open'} onClick={() => void run('open', () => adminOpenQueue(shop.id), status === 'closed' ? 'Fila reaberta.' : 'Fila aberta. Clientes já podem retirar senhas.')}>
+                  Abrir fila
+                </Button>
+              ) : null}
+              {status === 'open' ? (
+                <Button size="lg" full variant="outline" disabled={isBusy} loading={busy === 'pause'} onClick={() => void run('pause', () => adminPauseQueue(shop.id), 'Fila pausada.')}>
+                  Pausar fila
+                </Button>
+              ) : null}
+              {status === 'paused' ? (
+                <Button size="lg" full disabled={isBusy} loading={busy === 'resume'} onClick={() => void run('resume', () => adminResumeQueue(shop.id), 'Fila retomada.')}>
+                  Retomar fila
+                </Button>
+              ) : null}
+              <Button size="lg" full variant="outline" disabled={isBusy || (status !== 'open' && status !== 'paused')} onClick={() => setWalkinOpen(true)}>
+                Adicionar cliente presencial
+              </Button>
+              {status === 'open' || status === 'paused' ? (
+                <Button size="md" full variant="danger" disabled={isBusy} onClick={() => setCloseOpen(true)}>
+                  Encerrar expediente
+                </Button>
+              ) : null}
+            </div>
+          </Card>
+        </div>
+
+        {/* Lista */}
+        <Card className="self-start">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-lg font-semibold uppercase tracking-wide text-gold-300">Senhas</h2>
+            <div role="tablist" aria-label="Filtro" className="flex flex-wrap gap-1.5">
+              {filters.map((f) => (
+                <button
+                  key={f.id}
+                  role="tab"
+                  type="button"
+                  aria-selected={filter === f.id}
+                  onClick={() => setFilter(f.id)}
+                  className={`rounded-full border px-3 py-1 text-xs font-semibold ${filter === f.id ? 'border-gold-400 bg-gold-500/20 text-gold-200' : 'border-white/12 text-cream/65'}`}
+                >
+                  {f.label} ({f.n})
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {visible.length === 0 ? (
+            <p className="py-8 text-center text-sm text-cream/55">Nenhuma senha aqui.</p>
+          ) : (
+            <ul className="mt-4 space-y-2.5" data-testid="ticket-list">
+              {visible.map((t) => (
+                <TicketRow
+                  key={t.id}
+                  ticket={t}
+                  busy={isBusy}
+                  shopName={shop.name}
+                  onSkip={(x) => void run(`skip-${x.id}`, () => adminSkipTicket(x.id), `Senha ${formatTicketNumber(x.number)} pulada.`)}
+                  onRestore={(x) => void run(`restore-${x.id}`, () => adminRestoreTicket(x.id), `Senha ${formatTicketNumber(x.number)} voltou à fila.`)}
+                  onCancel={setCancelTarget}
+                  onCopyLink={(x) => void copyLink(x)}
+                />
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+
+      <div className="mt-5">
+        <HistoryPanel shopId={shop.id} refreshKey={data} />
+      </div>
+
+      <WalkinDialog
+        open={walkinOpen}
+        shopName={shop.name}
+        onClose={() => setWalkinOpen(false)}
+        onSubmit={async (name, phone) => {
+          const t = await adminAddWalkin(shop.id, name, phone);
+          void refresh();
+          return t;
+        }}
+      />
+      <CancelDialog
+        ticket={cancelTarget}
+        onClose={() => setCancelTarget(null)}
+        onConfirm={async (t, reason) => {
+          const ok = await run(`cancel-${t.id}`, () => adminCancelTicket(t.id, reason), `Senha ${formatTicketNumber(t.number)} cancelada.`);
+          if (ok) setCancelTarget(null);
+        }}
+      />
+      <CloseQueueDialog
+        open={closeOpen}
+        waiting={counts.waiting + counts.skipped}
+        onClose={() => setCloseOpen(false)}
+        onConfirm={async () => {
+          const ok = await run('close', () => adminCloseQueue(shop.id), 'Expediente encerrado.');
+          if (ok) setCloseOpen(false);
+        }}
+      />
+    </main>
+  );
+}

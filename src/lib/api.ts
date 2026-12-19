@@ -1,0 +1,75 @@
+// Única camada que fala com o Supabase. Todas as operações são funções RPC
+// (a validação acontece no banco). As telas nunca escrevem em tabelas.
+
+import { ApiError, toApiError } from './errors';
+import { supabase } from './supabase';
+import type {
+  AdminDashboard,
+  AdminMe,
+  AdminTicket,
+  HistoryEntry,
+  NotFound,
+  PublicQueue,
+  TicketView,
+} from './types';
+
+async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
+  if (!supabase) throw new ApiError('NOT_CONFIGURED');
+  try {
+    const { data, error } = await supabase.rpc(fn, args);
+    if (error) throw error;
+    return data as T;
+  } catch (err) {
+    throw toApiError(err);
+  }
+}
+
+// --- Cliente (sem login) ---------------------------------------------------
+
+export const getPublicQueue = (slug: string) =>
+  rpc<PublicQueue | NotFound>('get_public_queue', { p_slug: slug });
+
+export const getTicketByToken = (token: string) =>
+  rpc<TicketView | NotFound>('get_ticket_by_token', { p_token: token });
+
+export const issueTicketOnline = (slug: string, name: string, phone: string, requestId: string) =>
+  rpc<TicketView>('issue_ticket_online', {
+    p_slug: slug,
+    p_name: name,
+    p_phone: phone.trim() === '' ? null : phone,
+    p_request_id: requestId,
+  });
+
+// --- Barbeiro (login obrigatório; o banco confere se é da equipe) ----------
+
+export const adminMe = () => rpc<AdminMe>('admin_me');
+export const adminDashboard = (shopId: string) => rpc<AdminDashboard>('admin_dashboard', { p_shop: shopId });
+export const adminHistory = (shopId: string, limit = 50) =>
+  rpc<HistoryEntry[]>('admin_get_history', { p_shop: shopId, p_limit: limit });
+
+export const adminOpenQueue = (shopId: string) => rpc('admin_open_queue', { p_shop: shopId });
+export const adminPauseQueue = (shopId: string) => rpc('admin_pause_queue', { p_shop: shopId });
+export const adminResumeQueue = (shopId: string) => rpc('admin_resume_queue', { p_shop: shopId });
+export const adminCloseQueue = (shopId: string) => rpc('admin_close_queue', { p_shop: shopId });
+
+export const adminAddWalkin = (shopId: string, name: string, phone: string) =>
+  rpc<AdminTicket>('admin_add_walkin', {
+    p_shop: shopId,
+    p_name: name.trim() === '' ? null : name,
+    p_phone: phone.trim() === '' ? null : phone,
+  });
+
+export const adminCallNext = (shopId: string) => rpc<AdminTicket>('admin_call_next', { p_shop: shopId });
+export const adminStartService = (ticketId: string) =>
+  rpc<AdminTicket>('admin_start_service', { p_ticket_id: ticketId });
+export const adminFinishService = (ticketId: string) =>
+  rpc<AdminTicket>('admin_finish_service', { p_ticket_id: ticketId });
+export const adminSkipTicket = (ticketId: string) =>
+  rpc<AdminTicket>('admin_skip_ticket', { p_ticket_id: ticketId });
+export const adminRestoreTicket = (ticketId: string) =>
+  rpc<AdminTicket>('admin_restore_ticket', { p_ticket_id: ticketId });
+export const adminCancelTicket = (ticketId: string, reason: string) =>
+  rpc<AdminTicket>('admin_cancel_ticket', {
+    p_ticket_id: ticketId,
+    p_reason: reason.trim() === '' ? null : reason,
+  });

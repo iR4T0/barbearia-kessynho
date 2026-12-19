@@ -1,0 +1,88 @@
+export const TIMEZONE = 'America/Sao_Paulo';
+
+/** 7 -> "007" */
+export function formatTicketNumber(n: number | null | undefined): string {
+  if (n === null || n === undefined) return '—';
+  return String(n).padStart(3, '0');
+}
+
+const timeFmt = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: TIMEZONE,
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+const dateFmt = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: TIMEZONE,
+  weekday: 'long',
+  day: '2-digit',
+  month: 'long',
+});
+
+/** ISO -> "14:05" no fuso de São Paulo */
+export function formatTime(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '—' : timeFmt.format(d);
+}
+
+/** "2026-12-19" -> "sábado, 19 de dezembro" */
+export function formatQueueDate(isoDate: string | null | undefined): string {
+  if (!isoDate) return '';
+  const d = new Date(`${isoDate}T12:00:00-03:00`);
+  return Number.isNaN(d.getTime()) ? '' : dateFmt.format(d);
+}
+
+/** Só dígitos, no máximo 13 (55 + DDD + 9 dígitos). */
+export function digitsOnly(value: string): string {
+  return value.replace(/\D/g, '').slice(0, 13);
+}
+
+/** Máscara de digitação: (71) 99999-0000 */
+export function maskPhone(value: string): string {
+  let d = digitsOnly(value);
+  if (d.length > 11 && d.startsWith('55')) d = d.slice(2);
+  d = d.slice(0, 11);
+  if (d.length === 0) return '';
+  if (d.length <= 2) return `(${d}`;
+  if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+  if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+}
+
+/** Valida o formato aceito pelo banco (10–11 dígitos, com ou sem +55). Vazio é válido. */
+export function isValidPhone(value: string): boolean {
+  let d = digitsOnly(value);
+  if (d === '') return true;
+  if ((d.length === 12 || d.length === 13) && d.startsWith('55')) d = d.slice(2);
+  return d.length === 10 || d.length === 11;
+}
+
+/** Telefone guardado (10–11 dígitos) -> exibição */
+export function formatStoredPhone(phone: string | null | undefined): string {
+  return phone ? maskPhone(phone) : '';
+}
+
+/** Link do WhatsApp para um telefone brasileiro guardado sem o 55. */
+export function whatsappLink(phone: string, text: string): string {
+  const d = digitsOnly(phone);
+  const full = d.length <= 11 ? `55${d}` : d;
+  return `https://wa.me/${full}?text=${encodeURIComponent(text)}`;
+}
+
+export function pluralize(n: number, one: string, many: string): string {
+  return n === 1 ? one : many;
+}
+
+const WEEKDAYS_PLURAL = ['aos domingos', 'às segundas', 'às terças', 'às quartas', 'às quintas', 'às sextas', 'aos sábados'];
+
+/** [6] -> "aos sábados"; [5, 6] -> "às sextas e aos sábados" */
+export function weekdaysText(weekdays: number[]): string {
+  const names = [...weekdays]
+    .sort((a, b) => a - b)
+    .map((d) => WEEKDAYS_PLURAL[d])
+    .filter((x): x is string => Boolean(x));
+  if (names.length === 0) return 'em dias a definir';
+  if (names.length === 1) return names[0] as string;
+  return `${names.slice(0, -1).join(', ')} e ${names[names.length - 1] as string}`;
+}

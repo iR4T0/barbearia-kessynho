@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Oswald", "Arial Narrow", ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink: #0a0a0b;
+  --color-graphite-900: #111113;
+  --color-graphite-800: #18181b;
+  --color-graphite-700: #232327;
+  --color-graphite-600: #2e2e34;
+  --color-cream: #f4efe3;
+  --color-gold-200: #f1e2b3;
+  --color-gold-300: #e6cd8a;
+  --color-gold-400: #d7b45f;
+  --color-gold-500: #c9a24b;
+  --color-gold-600: #a98536;
+  --color-ok: #5fbf84;
+  --color-warn: #e8b04a;
+  --color-danger: #e0675c;
+}
+
+html {
+  color-scheme: dark;
+  -webkit-tap-highlight-color: transparent;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background-color: var(--color-ink);
+  background-image: radial-gradient(1100px 520px at 50% -12%, rgba(201, 162, 75, 0.14), transparent 62%);
+  background-attachment: fixed;
+  color: var(--color-cream);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* A senha é o elemento mais importante da tela: dourado, grande, números alinhados. */
+.ticket-number {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 0.95;
+  letter-spacing: 0.02em;
+  background: linear-gradient(180deg, #f6e9c0 0%, #d7b45f 52%, #a98536 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 8px 28px rgba(201, 162, 75, 0.28));
+}
+
+@keyframes soft-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(215, 180, 95, 0.5); }
+  50% { box-shadow: 0 0 0 16px rgba(215, 180, 95, 0); }
+}
+.pulse-ring { animation: soft-pulse 2.4s ease-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse-ring { animation: none; }
+  * { scroll-behavior: auto !important; }
+}
