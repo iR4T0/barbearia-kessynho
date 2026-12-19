@@ -59,8 +59,8 @@ walk(path.join(root, 'src'));
 // Fontes auto-hospedadas (@fontsource), como no build de produção
 let fontCss = '';
 fs.mkdirSync(path.join(out, 'files'), { recursive: true });
-for (const f of ['alfa-slab-one/latin-400.css', 'work-sans/latin-400.css', 'work-sans/latin-500.css', 'work-sans/latin-600.css', 'work-sans/latin-700.css']) {
-  const file = path.join(root, 'node_modules/@fontsource', f);
+for (const f of ['archivo/index.css']) {
+  const file = path.join(root, 'node_modules/@fontsource-variable', f);
   const dir = path.dirname(file);
   fontCss += fs.readFileSync(file, 'utf8').replace(/url\(\.\/files\/([^)]+)\)/g, (_m, name) => {
     fs.copyFileSync(path.join(dir, 'files', name), path.join(out, 'files', name));

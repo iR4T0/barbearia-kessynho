@@ -47,7 +47,7 @@ BARBER_ID="11111111-1111-1111-1111-111111111111"
 OTHER_ID="22222222-2222-2222-2222-222222222222"
 "${PSQL[@]}" -c "insert into auth.users(id,email) values ('$BARBER_ID','barbeiro@teste.local'),('$OTHER_ID','intruso@teste.local')"
 "${PSQL[@]}" -c "select public.bootstrap_barbershop('Barbearia Teste','$E2E_SLUG','barbeiro@teste.local')" >/dev/null
-"${PSQL[@]}" -c "update public.barbershops set instagram='barbeariateste', whatsapp='28999990000', hours_note='Das 8h às 18h.' where slug='$E2E_SLUG'" >/dev/null
+"${PSQL[@]}" -c "update public.barbershops set instagram='barbeariateste', whatsapp='28999990000', hours_note='Seg, ter e qui a sáb, das 8h às 19h. Dom, das 8h às 12h. Fechado às quartas.' where slug='$E2E_SLUG'" >/dev/null
 export E2E_USERS="{\"barbeiro@teste.local\":{\"password\":\"senha-de-teste\",\"id\":\"$BARBER_ID\"},\"intruso@teste.local\":{\"password\":\"outra-senha\",\"id\":\"$OTHER_ID\"}}"
 
 echo "== Bundle de teste =="

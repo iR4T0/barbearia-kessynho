@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Work Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-display: "Alfa Slab One", "Rockwell", "Roboto Slab", Georgia, serif;
+  --font-sans: "Archivo Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
 
   /* Noite de barbearia: azul-noite, o vermelho e o branco do poste de barbeiro. */
   --color-ink: #0b1322;
@@ -40,14 +40,14 @@ body {
   overflow-x: clip;
 }
 
-/* O letreiro tem um peso só: nada de negrito "fabricado" pelo navegador. */
-.font-display { font-weight: 400 !important; font-synthesis: none; letter-spacing: 0.005em; }
+/* Títulos: a mesma família, mais pesada e um pouco mais justa. */
+.font-display { font-weight: 800 !important; letter-spacing: -0.02em; }
 
 /* A senha é o elemento mais importante da tela: letreiro grosso, números alinhados. */
 .ticket-number {
   font-family: var(--font-display);
-  font-weight: 400;
-  font-synthesis: none;
+  font-weight: 800;
+  letter-spacing: -0.03em;
   font-variant-numeric: lining-nums tabular-nums;
   line-height: 0.95;
   color: var(--color-cream);
