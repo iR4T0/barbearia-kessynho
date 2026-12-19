@@ -33,6 +33,13 @@ export interface PublicQueue {
   } | null;
   operating_weekdays: number[];
   alert_threshold: number;
+  /** Informações públicas opcionais (aparecem na página só quando preenchidas). */
+  info?: {
+    address: string | null;
+    whatsapp: string | null;
+    instagram: string | null;
+    hours_note: string | null;
+  };
 }
 
 export interface NotFound {

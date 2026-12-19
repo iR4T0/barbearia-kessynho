@@ -112,7 +112,7 @@ export function TicketPage({ token }: { token: string }) {
       <Shell>
         <ShopHeader shop={null} />
         <Card className="text-center">
-          <h2 className="font-display text-2xl font-semibold uppercase tracking-wide text-gold-300">Senha não encontrada</h2>
+          <h2 className="font-display text-2xl font-semibold text-gold-300">Senha não encontrada</h2>
           <p className="mt-2 text-sm text-cream/75">
             O link pode estar incompleto ou a senha não existe mais. Peça outro ao barbeiro ou retire uma nova senha.
           </p>
@@ -133,7 +133,7 @@ export function TicketPage({ token }: { token: string }) {
       <ShopHeader shop={view.shop} />
 
       <Card className="text-center">
-        <p className="text-sm font-semibold uppercase tracking-[0.3em] text-cream/60">Sua senha</p>
+        <p className="text-sm font-semibold text-cream/60">Sua senha</p>
         <p
           className={`ticket-number mt-2 text-[clamp(7rem,38vw,11rem)] ${finished ? 'opacity-50' : ''}`}
           aria-label={`Sua senha é ${formatTicketNumber(ticket.number)}`}
@@ -155,7 +155,7 @@ export function TicketPage({ token }: { token: string }) {
           </p>
         ) : null}
 
-        <p className="mt-4 inline-flex items-center gap-2 text-sm tracking-wider text-cream/70" data-testid="status-line">
+        <p className="mt-4 inline-flex items-center gap-2 text-sm text-cream/70" data-testid="status-line">
           STATUS: <StatusBadge status={ticket.status} />
           <span className="sr-only">{STATUS_LABEL[ticket.status]}</span>
         </p>
@@ -173,11 +173,11 @@ export function TicketPage({ token }: { token: string }) {
         <Card>
           <dl className="grid grid-cols-2 gap-4 text-center">
             <div>
-              <dt className="text-xs font-semibold uppercase tracking-wider text-cream/55">Em atendimento</dt>
+              <dt className="text-xs font-semibold text-cream/55">Em atendimento</dt>
               <dd className="mt-1 font-display text-4xl font-semibold text-cream">{formatTicketNumber(queue.current_number)}</dd>
             </div>
             <div>
-              <dt className="text-xs font-semibold uppercase tracking-wider text-cream/55">Sua posição</dt>
+              <dt className="text-xs font-semibold text-cream/55">Sua posição</dt>
               <dd className="mt-1 font-display text-4xl font-semibold text-cream">
                 {view.position !== null && !called && ticket.status === 'waiting' ? `${view.position}º` : '—'}
               </dd>

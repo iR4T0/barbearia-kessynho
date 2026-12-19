@@ -3,7 +3,7 @@ import type { AlertLevel, TrackerAlert } from '../lib/queueLogic';
 const STYLE: Record<Exclude<AlertLevel, 'none'>, string> = {
   soon: 'border-gold-400/70 bg-gold-500/15 text-gold-200',
   next: 'border-gold-300 bg-gold-500/25 text-gold-100',
-  called: 'pulse-ring border-gold-300 bg-linear-to-b from-gold-300 to-gold-500 text-ink',
+  called: 'pulse-ring border-gold-400 bg-gold-500 text-white',
   in_service: 'border-ok/50 bg-ok/15 text-green-100',
   done: 'border-ok/50 bg-ok/15 text-green-100',
   skipped: 'border-warn/50 bg-warn/10 text-amber-100',
@@ -21,7 +21,7 @@ export function AlertBanner({ alert }: { alert: TrackerAlert }) {
       data-alert={alert.level}
       className={`rounded-2xl border px-5 py-4 text-center ${STYLE[alert.level]}`}
     >
-      <p className={`font-display font-semibold uppercase tracking-wide ${strong ? 'text-3xl' : 'text-xl'}`}>{alert.title}</p>
+      <p className={`font-display font-semibold ${strong ? 'text-3xl' : 'text-xl'}`}>{alert.title}</p>
       {alert.message ? <p className={`mt-1 ${strong ? 'text-lg font-semibold' : 'text-sm opacity-90'}`}>{alert.message}</p> : null}
     </div>
   );

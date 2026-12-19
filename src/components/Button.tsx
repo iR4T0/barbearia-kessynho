@@ -13,8 +13,8 @@ interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT: Record<Variant, string> = {
   gold:
-    'bg-linear-to-b from-gold-300 to-gold-500 text-ink shadow-[0_8px_24px_-10px_rgba(201,162,75,0.7)] hover:from-gold-200 hover:to-gold-400',
-  outline: 'border border-gold-500/60 text-gold-300 hover:bg-gold-500/10',
+    'bg-gold-500 text-white hover:bg-gold-600',
+  outline: 'border border-cream/30 text-cream hover:bg-white/5',
   danger: 'border border-danger/60 text-danger hover:bg-danger/10',
   ghost: 'text-cream/80 hover:bg-white/5',
   dark: 'bg-graphite-700 text-cream hover:bg-graphite-600 border border-white/5',
@@ -33,7 +33,7 @@ export function Button({ variant = 'gold', size = 'md', loading = false, full = 
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={[
-        'inline-flex select-none items-center justify-center gap-2 rounded-xl font-display font-semibold uppercase tracking-wider transition-colors',
+        'inline-flex select-none items-center justify-center gap-2 rounded-xl font-semibold transition-colors',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-300',
         'disabled:cursor-not-allowed disabled:opacity-40 active:translate-y-px',
         VARIANT[variant],

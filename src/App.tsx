@@ -55,7 +55,7 @@ function ConfigMissing() {
   return (
     <Page>
       <Card>
-        <h2 className="font-display text-xl font-semibold uppercase tracking-wide text-gold-300">Configuração pendente</h2>
+        <h2 className="font-display text-xl font-semibold text-gold-300">Configuração pendente</h2>
         <p className="mt-2 text-sm text-cream/80">
           Faltam as variáveis <code className="text-gold-300">VITE_SUPABASE_URL</code> e{' '}
           <code className="text-gold-300">VITE_SUPABASE_ANON_KEY</code>. Cadastre-as no arquivo <code>.env.local</code>{' '}
@@ -83,7 +83,7 @@ function NotFound() {
   return (
     <Page>
       <Card className="text-center">
-        <h2 className="font-display text-2xl font-semibold uppercase tracking-wide text-gold-300">Página não encontrada</h2>
+        <h2 className="font-display text-2xl font-semibold text-gold-300">Página não encontrada</h2>
         <p className="mt-2 text-sm text-cream/75">O endereço que você abriu não existe ou o link está incompleto.</p>
         <Link to="/" className="mt-4 inline-block font-semibold text-gold-300 underline underline-offset-4">
           Ir para o início

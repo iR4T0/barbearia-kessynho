@@ -81,4 +81,19 @@ select t.raises('anon nao chama _avg_service_minutes', format($$select public._a
 select t.raises('anon nao chama _get_public_queue_base', $$select public._get_public_queue_base('barbearia-a')$$, 'permission denied');
 select t.raises('anon nao chama _ticket_customer_json_base', format($$select public._ticket_customer_json_base(%L)$$, :'shop_a'), 'permission denied');
 
+
+\echo '--- Informações públicas da barbearia (0008) ---'
+:as_anon
+select t.eq('sem dados: instagram vazio', coalesce(public.get_public_queue('barbearia-a')->'info'->>'instagram', '-'), '-');
+:as_root
+update public.barbershops set instagram = 'barbearia.a', whatsapp = '28999990000' where slug = 'barbearia-a';
+:as_anon
+select t.eq('instagram aparece', public.get_public_queue('barbearia-a')->'info'->>'instagram', 'barbearia.a');
+select t.eq('whatsapp aparece', public.get_public_queue('barbearia-a')->'info'->>'whatsapp', '28999990000');
+select t.eq('fila continua vindo junto', (public.get_public_queue('barbearia-a') ? 'queue')::text, 'true');
+select t.eq('slug inexistente sem info', (public.get_public_queue('nao-existe') ? 'info')::text, 'false');
+select t.raises('anon nao altera a barbearia', $$update public.barbershops set instagram = 'x' where slug = 'barbearia-a'$$, 'permission denied');
+:as_root
+select t.raises('whatsapp com espaco recusado', $$update public.barbershops set whatsapp = '28 9999-0000' where slug = 'barbearia-a'$$, 'check');
+
 \echo 'MELHORIAS: TODOS OS TESTES PASSARAM'

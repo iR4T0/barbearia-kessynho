@@ -92,6 +92,25 @@ try {
     await A.getByTestId('home-wait-estimate').getByText('Sem espera').waitFor();
   });
 
+  await step('Landing page mostra como funciona, horário, WhatsApp e Instagram da barbearia', async () => {
+    const p = await newPage(mobile);
+    await p.goto(`${BASE}/`);
+    await p.getByRole('heading', { name: 'Como funciona' }).waitFor();
+    eq(await p.getByRole('link', { name: /WhatsApp/ }).getAttribute('href'), 'https://wa.me/5528999990000', 'link do WhatsApp');
+    eq(await p.getByRole('link', { name: '@barbeariateste' }).getAttribute('href'), 'https://instagram.com/barbeariateste', 'link do Instagram');
+    if (!(await text(p)).includes('Das 8h às 18h.')) throw new Error('falta o horário');
+    await p.screenshot({ path: `${OUT}/20-landing-celular.png`, fullPage: true });
+    await p.getByRole('button', { name: 'Pegar minha senha' }).click();
+    await p.getByRole('dialog').getByLabel('Seu nome').waitFor();
+    await shot(p, '21-landing-formulario');
+    await p.context().close();
+    const d = await newPage(desktop);
+    await d.goto(`${BASE}/`);
+    await d.getByRole('heading', { name: 'Como funciona' }).waitFor();
+    await d.screenshot({ path: `${OUT}/22-landing-computador.png`, fullPage: true });
+    await d.context().close();
+  });
+
   await step('Página do cliente tem o botão discreto "Acesso do barbeiro" que leva ao login', async () => {
     const p = await newPage(mobile);
     await p.goto(`${BASE}/`);

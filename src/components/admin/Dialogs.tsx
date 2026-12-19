@@ -65,7 +65,7 @@ export function WalkinDialog({ open, shopName, onClose, onSubmit }: WalkinProps)
                 href={whatsappLink(created.phone, `Olá ${created.name}! Acompanhe sua senha ${formatTicketNumber(created.number)} na ${shopName}: ${link}`)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-12 items-center justify-center rounded-xl bg-ok/90 px-5 font-display font-semibold uppercase tracking-wider text-ink"
+                className="inline-flex min-h-12 items-center justify-center rounded-xl bg-ok/90 px-5 font-display font-semibold text-white"
               >
                 Enviar link no WhatsApp
               </a>

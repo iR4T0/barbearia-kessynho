@@ -19,7 +19,7 @@ const log = []; // { role, fn, status, body }
 let fakeNow = null;
 
 const ALLOWED = /^(get_public_queue|get_ticket_by_token|issue_ticket_online|withdraw_ticket_by_token|admin_[a-z_]+)$/;
-const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.html': 'text/html' };
+const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.html': 'text/html', '.woff2': 'font/woff2', '.woff': 'font/woff' };
 
 const lit = (v) => (v === null || v === undefined ? 'null' : typeof v === 'number' ? String(v) : typeof v === 'boolean' ? String(v) : `'${String(v).replaceAll("'", "''")}'`);
 

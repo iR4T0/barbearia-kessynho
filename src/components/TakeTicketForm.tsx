@@ -11,9 +11,11 @@ interface Props {
   slug: string;
   hasActiveTicket: boolean;
   onCancel: () => void;
+  /** Dentro de um diálogo: sem moldura nem título próprios. */
+  bare?: boolean;
 }
 
-export function TakeTicketForm({ slug, hasActiveTicket, onCancel }: Props) {
+export function TakeTicketForm({ slug, hasActiveTicket, onCancel, bare = false }: Props) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [busy, setBusy] = useState(false);
@@ -42,8 +44,8 @@ export function TakeTicketForm({ slug, hasActiveTicket, onCancel }: Props) {
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4 rounded-2xl border border-gold-500/30 bg-graphite-800 p-5" aria-label="Retirar senha">
-      <h2 className="font-display text-xl font-semibold uppercase tracking-wide text-gold-300">Retirar minha senha</h2>
+    <form onSubmit={submit} className={bare ? 'space-y-4' : 'space-y-4 rounded-2xl border border-white/10 bg-graphite-800 p-5'} aria-label="Retirar senha">
+      {bare ? null : <h2 className="font-display text-xl text-cream">Retirar minha senha</h2>}
 
       {hasActiveTicket ? (
         <p className="rounded-lg border border-warn/40 bg-warn/10 p-3 text-sm text-cream/90">

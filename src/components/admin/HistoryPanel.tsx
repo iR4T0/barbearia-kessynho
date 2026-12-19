@@ -33,7 +33,7 @@ export function HistoryPanel({ shopId, refreshKey }: { shopId: string; refreshKe
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex w-full items-center justify-between rounded-2xl px-5 py-4 text-left font-display text-lg font-semibold uppercase tracking-wide text-cream"
+        className="flex w-full items-center justify-between rounded-2xl px-5 py-4 text-left font-display text-lg font-semibold text-cream"
       >
         Histórico de ações
         <span aria-hidden="true" className="text-gold-300">{open ? '−' : '+'}</span>

@@ -4,7 +4,7 @@ export function StatCard({ label, value, highlight = false, testId }: { label: s
       <p data-testid={testId} className={`font-display text-3xl font-semibold leading-none ${highlight ? 'text-gold-300' : 'text-cream'}`}>
         {value}
       </p>
-      <p className="mt-1.5 text-[11px] font-medium uppercase tracking-wider text-cream/55">{label}</p>
+      <p className="mt-1.5 text-[11px] font-medium text-cream/55">{label}</p>
     </div>
   );
 }

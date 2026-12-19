@@ -122,7 +122,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
       <header className="flex items-center justify-between gap-6 px-[3vw] pt-[2.5vh]">
         <div className="flex items-center gap-4">
           <img src={data.shop.logo_url ?? '/logo.svg'} alt="" className="size-[7vh] rounded-full" />
-          <h1 className="font-display text-[4vh] font-semibold uppercase tracking-[0.12em] text-cream">{data.shop.name}</h1>
+          <h1 className="font-display text-[4vh] font-semibold text-cream">{data.shop.name}</h1>
         </div>
         <div className="flex items-center gap-5 text-[3vh] text-cream/70">
           <span
@@ -136,7 +136,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
 
       {data.state !== 'open' && !(data.state === 'paused' && q?.current_number != null) ? (
         <div className="m-auto max-w-[80vw] text-center">
-          <p className="font-display text-[7vh] font-semibold uppercase leading-tight tracking-wide text-gold-300">
+          <p className="font-display text-[7vh] font-semibold leading-tight text-gold-300">
             {STATE_TEXT[data.state as Exclude<QueueState, 'open'>]}
           </p>
           {data.state === 'paused' && q ? (
@@ -154,20 +154,20 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
               flash ? 'tv-flash border-gold-300 bg-gold-500/15' : 'border-gold-500/30 bg-graphite-800/80'
             }`}
           >
-            <p className="font-display text-[5vh] font-semibold uppercase tracking-[0.35em] text-cream/80">
+            <p className="font-display text-[5vh] font-semibold text-cream/80">
               {q?.current_number != null ? 'Senha' : 'Aguardando chamada'}
             </p>
             <p className="ticket-number text-[min(34vh,26vw)]" data-testid="tv-current">
               {formatTicketNumber(q?.current_number)}
             </p>
             {q?.current_number != null ? (
-              <p className="font-display text-[3.6vh] uppercase tracking-[0.2em] text-gold-300">Dirija-se à cadeira</p>
+              <p className="font-display text-[3.6vh] text-gold-300">Dirija-se à cadeira</p>
             ) : null}
           </section>
 
           {/* Próximas */}
           <section className="flex min-h-0 flex-col rounded-[3vh] border border-white/10 bg-graphite-800/80 p-[3vh]">
-            <h2 className="font-display text-[3.6vh] font-semibold uppercase tracking-[0.2em] text-gold-300">Próximas</h2>
+            <h2 className="font-display text-[3.6vh] font-semibold text-gold-300">Próximas</h2>
             {next.length > 0 ? (
               <ol className="mt-[2vh] flex flex-1 flex-col gap-[1.5vh]">
                 {next.map((n, i) => (
@@ -178,7 +178,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
                     }`}
                   >
                     {formatTicketNumber(n)}
-                    {i === 0 ? <span className="text-[2.6vh] uppercase tracking-widest text-gold-300">a seguir</span> : null}
+                    {i === 0 ? <span className="text-[2.6vh] text-gold-300">a seguir</span> : null}
                   </li>
                 ))}
               </ol>
@@ -203,14 +203,14 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
 
       {/* Rodapé */}
       <footer className="px-[3vw] pb-[2.5vh] text-center text-[3vh] text-cream/70">
-        Pegue sua senha pelo celular: <strong className="font-display tracking-wide text-gold-300">{clientUrl}</strong>
+        Pegue sua senha pelo celular: <strong className="font-display text-gold-300">{clientUrl}</strong>
       </footer>
 
       {!soundOn ? (
         <button
           type="button"
           onClick={enableSound}
-          className="fixed bottom-[3vh] right-[3vw] z-10 rounded-2xl bg-gold-500 px-6 py-4 font-display text-[2.6vh] font-semibold uppercase tracking-wider text-ink shadow-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-200"
+          className="fixed bottom-[3vh] right-[3vw] z-10 rounded-2xl bg-gold-500 px-6 py-4 font-display text-[2.6vh] font-semibold text-white shadow-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-200"
         >
           Ativar som e tela cheia
         </button>

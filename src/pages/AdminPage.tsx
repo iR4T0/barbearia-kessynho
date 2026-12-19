@@ -67,7 +67,7 @@ export function AdminPage() {
     return (
       <main className="mx-auto max-w-sm px-4 py-16">
         <Card className="space-y-4 text-center">
-          <h1 className="font-display text-2xl font-semibold uppercase text-gold-300">Sem acesso</h1>
+          <h1 className="font-display text-2xl font-semibold text-gold-300">Sem acesso</h1>
           <p className="text-sm text-cream/80">{meError ?? 'Esta conta não pertence à equipe da barbearia.'}</p>
           <Button variant="outline" full onClick={() => void auth.signOut()}>
             Sair
@@ -173,7 +173,7 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
         <div className="flex items-center gap-3">
           <img src={shop.logo_url ?? '/logo.svg'} alt="" className="size-12 rounded-full" />
           <div>
-            <h1 className="font-display text-2xl font-semibold uppercase tracking-wider text-cream">{shop.name}</h1>
+            <h1 className="font-display text-2xl font-semibold text-cream">{shop.name}</h1>
             <p className="flex items-center gap-3 text-sm text-cream/60">
               <span>{q ? formatQueueDate(q.date) : 'Painel do barbeiro'}</span>
               <LiveDot live={live} />
@@ -213,7 +213,7 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
         <div className="space-y-5">
           {/* Atendimento */}
           <Card>
-            <h2 className="font-display text-lg font-semibold uppercase tracking-wide text-gold-300">Atendimento</h2>
+            <h2 className="font-display text-lg font-semibold text-gold-300">Atendimento</h2>
             {current ? (
               <div className="mt-3 space-y-4" data-testid="current-card">
                 <div className="flex items-center gap-4">
@@ -281,8 +281,8 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
           {/* Controle da fila */}
           <Card>
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg font-semibold uppercase tracking-wide text-gold-300">Fila</h2>
-              <span data-testid="queue-status" className="text-sm font-semibold uppercase tracking-wider text-cream/80">
+              <h2 className="font-display text-lg font-semibold text-gold-300">Fila</h2>
+              <span data-testid="queue-status" className="text-sm font-semibold text-cream/80">
                 {status === 'open' ? '● Aberta' : status === 'paused' ? '● Pausada' : status === 'closed' ? '● Encerrada' : '○ Não aberta'}
               </span>
             </div>
@@ -324,7 +324,7 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
         {/* Lista */}
         <Card className="self-start">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display text-lg font-semibold uppercase tracking-wide text-gold-300">Senhas</h2>
+            <h2 className="font-display text-lg font-semibold text-gold-300">Senhas</h2>
             <div role="tablist" aria-label="Filtro" className="flex flex-wrap gap-1.5">
               {filters.map((f) => (
                 <button
