@@ -262,11 +262,9 @@ export function HomePage({ slug }: { slug: string }) {
       <section className="bg-gold-500 text-white">
         <div className="mx-auto grid w-full max-w-5xl gap-8 px-5 py-14 md:grid-cols-2">
           <div>
-            <h2 className="font-display text-3xl md:text-4xl">Quando atendemos por senha</h2>
-            <p className="mt-3 text-[17px] text-white/90">
-              Atendimento por senha {weekdaysText(data.operating_weekdays)}.
-              {info?.hours_note ? ` ${info.hours_note}` : ''}
-            </p>
+            <h2 className="font-display text-3xl md:text-4xl">Horário de funcionamento</h2>
+            {info?.hours_note ? <p className="mt-3 text-[17px] text-white">{info.hours_note}</p> : null}
+            <p className="mt-2 text-[17px] text-white/85">Fila por senha pelo celular {weekdaysText(data.operating_weekdays)}.</p>
             {info?.address ? (
               <a
                 className="mt-3 inline-block text-[17px] underline underline-offset-4"
