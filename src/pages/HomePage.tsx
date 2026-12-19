@@ -200,7 +200,7 @@ export function HomePage({ slug }: { slug: string }) {
             ))}
             {queue.waiting_count > queue.next_numbers.length ? (
               <li className="self-center text-sm text-cream/60">
-                +{queue.waiting_count - queue.next_numbers.length}
+                e mais {queue.waiting_count - queue.next_numbers.length}
               </li>
             ) : null}
           </ul>

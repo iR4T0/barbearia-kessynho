@@ -20,11 +20,11 @@ export interface TrackerAlert {
 
 export const STATUS_LABEL: Record<TicketStatus, string> = {
   waiting: 'Aguardando',
-  called: 'Chamado',
+  called: 'Chamada',
   in_service: 'Em atendimento',
-  done: 'Concluído',
+  done: 'Concluída',
   skipped: 'Pulada',
-  cancelled: 'Cancelado',
+  cancelled: 'Cancelada',
 };
 
 export function aheadText(ahead: number | null): string {
@@ -132,7 +132,7 @@ export function describeHistory(entry: HistoryEntry): string {
     parts.push(entry.details['reason']);
   }
   if (entry.action === 'queue_closed' && typeof entry.details['cancelled'] === 'number' && entry.details['cancelled'] > 0) {
-    parts.push(`${entry.details['cancelled']} senha(s) canceladas`);
+    parts.push(`${entry.details['cancelled']} ${entry.details['cancelled'] === 1 ? 'senha cancelada' : 'senhas canceladas'}`);
   }
   const extra = parts.length ? ` (${parts.join(', ')})` : '';
   return `${base}${num}${extra}`;

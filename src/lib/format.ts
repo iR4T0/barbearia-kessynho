@@ -38,7 +38,7 @@ export function digitsOnly(value: string): string {
   return value.replace(/\D/g, '').slice(0, 13);
 }
 
-/** Máscara de digitação: (71) 99999-0000 */
+/** Máscara de digitação: (28) 99999-0000 */
 export function maskPhone(value: string): string {
   let d = digitsOnly(value);
   if (d.length > 11 && d.startsWith('55')) d = d.slice(2);

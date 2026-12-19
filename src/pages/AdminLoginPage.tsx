@@ -4,7 +4,10 @@ import { ShopHeader } from '../components/ShopHeader';
 import { ErrorBox, Field, inputClass } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
 import { friendlyMessage } from '../lib/errors';
+import { getPublicQueue } from '../lib/api';
 import { Link, navigate } from '../lib/router';
+import { DEFAULT_SHOP_SLUG } from '../lib/supabase';
+import type { ShopInfo } from '../lib/types';
 
 export function AdminLoginPage() {
   const { loading, session, signIn } = useAuth();
@@ -13,8 +16,16 @@ export function AdminLoginPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [shop, setShop] = useState<Pick<ShopInfo, 'name' | 'logo_url'> | null>(null);
+
   useEffect(() => {
     document.title = 'Acesso do barbeiro';
+    // Mostra o nome da barbearia no login (dado público)
+    if (DEFAULT_SHOP_SLUG) {
+      getPublicQueue(DEFAULT_SHOP_SLUG)
+        .then((r) => r.found && setShop(r.shop))
+        .catch(() => undefined);
+    }
   }, []);
 
   useEffect(() => {
@@ -37,7 +48,7 @@ export function AdminLoginPage() {
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col gap-6 px-4 pb-10">
-      <ShopHeader shop={null} subtitle="Acesso do barbeiro" />
+      <ShopHeader shop={shop} subtitle="Acesso do barbeiro" />
       <form onSubmit={submit} className="space-y-4 rounded-2xl border border-white/10 bg-graphite-800 p-5">
         <Field label="E-mail" htmlFor="login-email">
           <input id="login-email" type="email" className={inputClass} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required />

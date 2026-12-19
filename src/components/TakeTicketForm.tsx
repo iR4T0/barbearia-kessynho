@@ -27,7 +27,7 @@ export function TakeTicketForm({ slug, hasActiveTicket, onCancel, bare = false }
 
     const cleanName = name.trim().replace(/\s+/g, ' ');
     if (cleanName.length < 2) return setError('Informe seu nome (mínimo de 2 letras).');
-    if (!isValidPhone(phone)) return setError('Telefone inválido. Use DDD + número, por exemplo (71) 99999-0000.');
+    if (!isValidPhone(phone)) return setError('Telefone inválido. Use DDD + número, por exemplo (28) 99999-0000.');
 
     setBusy(true);
     setError(null);
@@ -76,7 +76,7 @@ export function TakeTicketForm({ slug, hasActiveTicket, onCancel, bare = false }
           type="tel"
           inputMode="tel"
           autoComplete="tel-national"
-          placeholder="(71) 99999-0000"
+          placeholder="(28) 99999-0000"
         />
       </Field>
 

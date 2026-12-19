@@ -62,7 +62,7 @@ export function WalkinDialog({ open, shopName, onClose, onSubmit }: WalkinProps)
           <div className="flex flex-col gap-2">
             {created.phone ? (
               <a
-                href={whatsappLink(created.phone, `Olá ${created.name}! Acompanhe sua senha ${formatTicketNumber(created.number)} na ${shopName}: ${link}`)}
+                href={whatsappLink(created.phone, `${created.name === 'Cliente presencial' ? 'Olá!' : `Olá, ${created.name}!`} Acompanhe sua senha ${formatTicketNumber(created.number)} na ${shopName}: ${link}`)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex min-h-12 items-center justify-center rounded-xl bg-ok/90 px-5 font-display font-semibold text-white"
@@ -90,7 +90,7 @@ export function WalkinDialog({ open, shopName, onClose, onSubmit }: WalkinProps)
             <input id="walkin-name" className={inputClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoCapitalize="words" />
           </Field>
           <Field label="Telefone (opcional)" htmlFor="walkin-phone" hint="Permite enviar o link de acompanhamento pelo WhatsApp.">
-            <input id="walkin-phone" className={inputClass} value={phone} onChange={(e) => setPhone(maskPhone(e.target.value))} type="tel" inputMode="tel" placeholder="(71) 99999-0000" />
+            <input id="walkin-phone" className={inputClass} value={phone} onChange={(e) => setPhone(maskPhone(e.target.value))} type="tel" inputMode="tel" placeholder="(28) 99999-0000" />
           </Field>
           {error ? <ErrorBox message={error} /> : null}
           <Button type="submit" size="lg" full loading={busy}>

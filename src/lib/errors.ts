@@ -5,7 +5,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   NETWORK: 'Sem conexão com o servidor. Verifique a internet e tente de novo.',
   UNKNOWN: 'Algo deu errado. Tente novamente em instantes.',
   INVALID_NAME: 'Informe um nome com 2 a 60 letras.',
-  INVALID_PHONE: 'Telefone inválido. Use DDD + número, por exemplo (71) 99999-0000.',
+  INVALID_PHONE: 'Telefone inválido. Use DDD + número, por exemplo (28) 99999-0000.',
   SHOP_NOT_FOUND: 'Barbearia não encontrada. Confira o endereço do link.',
   NOT_OPERATING_DAY: 'Hoje não há retirada de senhas. Confira os dias de atendimento na página inicial.',
   QUEUE_NOT_OPEN: 'A fila ainda não foi aberta.',

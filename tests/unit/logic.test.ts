@@ -87,6 +87,6 @@ test('describeHistory', () => {
   assert.equal(describeHistory(base), 'Senha chamada 015');
   assert.equal(describeHistory({ ...base, action: 'ticket_issued', details: { source: 'walk_in' } }), 'Senha emitida 015 (presencial)');
   assert.equal(describeHistory({ ...base, action: 'ticket_cancelled', details: { reason: 'desistiu' } }), 'Senha cancelada 015 (desistiu)');
-  assert.equal(describeHistory({ ...base, action: 'queue_closed', number: null, details: { cancelled: 3 } }), 'Expediente encerrado (3 senha(s) canceladas)');
+  assert.equal(describeHistory({ ...base, action: 'queue_closed', number: null, details: { cancelled: 3 } }), 'Expediente encerrado (3 senhas canceladas)');
   assert.equal(describeHistory({ ...base, action: 'algo_novo', number: null }), 'algo_novo');
 });
