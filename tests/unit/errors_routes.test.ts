@@ -63,4 +63,6 @@ test('matchRoute', () => {
   assert.deepEqual(matchRoute('/tv/'), { name: 'tv', slug: null });
   assert.deepEqual(matchRoute('/b/minha-barbearia/tv'), { name: 'tv', slug: 'minha-barbearia' });
   assert.deepEqual(matchRoute('/b/Maiusculas/tv'), { name: 'notFound' });
+  assert.deepEqual(matchRoute('/qr'), { name: 'qr', slug: null });
+  assert.deepEqual(matchRoute('/b/minha-barbearia/qr'), { name: 'qr', slug: 'minha-barbearia' });
 });

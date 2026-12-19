@@ -180,7 +180,7 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
             </p>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Link to={`/b/${shop.slug}`} className="inline-flex min-h-10 items-center rounded-xl px-3 text-sm font-semibold text-gold-300 underline underline-offset-4">
             Página do cliente
           </Link>
@@ -191,6 +191,14 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
             className="inline-flex min-h-10 items-center rounded-xl px-3 text-sm font-semibold text-gold-300 underline underline-offset-4"
           >
             Tela da TV
+          </a>
+          <a
+            href={`/b/${shop.slug}/qr`}
+            target="_blank"
+            rel="noopener"
+            className="inline-flex min-h-10 items-center rounded-xl px-3 text-sm font-semibold text-gold-300 underline underline-offset-4"
+          >
+            QR Code
           </a>
           <Button size="sm" variant="ghost" onClick={onSignOut}>
             Sair

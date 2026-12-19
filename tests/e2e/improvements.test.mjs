@@ -71,6 +71,20 @@ try {
     eq(href, `/b/${SLUG}/tv`, 'link da TV');
   });
 
+  await step('Painel tem o link "QR Code" que abre o cartaz para imprimir', async () => {
+    const href = await admin.getByRole('link', { name: 'QR Code' }).getAttribute('href');
+    eq(href, `/b/${SLUG}/qr`, 'link do QR');
+    const p = await newPage(desktop);
+    await p.goto(`${BASE}${href}`);
+    await p.getByRole('img', { name: /QR Code para/ }).waitFor();
+    eq((await p.getByTestId('qr-url').innerText()).trim(), BASE.replace(/^https?:\/\//, ''), 'endereço no cartaz');
+    await p.getByRole('button', { name: 'Imprimir cartaz' }).waitFor();
+    await p.screenshot({ path: `${OUT}/23-qr-cartaz.png`, fullPage: true });
+    await p.emulateMedia({ media: 'print' });
+    await p.screenshot({ path: `${OUT}/24-qr-impressao.png`, fullPage: true });
+    await p.context().close();
+  });
+
   TV = await newPage(tv);
   await step('Tela da TV abre com fila vazia, botão de ativar som e endereço para os clientes', async () => {
     await TV.goto(`${BASE}/tv`);

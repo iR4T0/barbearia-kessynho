@@ -93,3 +93,10 @@ body {
 }
 
 html { scroll-behavior: smooth; }
+
+/* Cartaz do QR Code: impressão limpa, sem o fundo escuro do site. */
+@media print {
+  @page { size: A4; margin: 14mm; }
+  body { background: #fff !important; }
+  .qr-sheet { min-height: auto; }
+}

@@ -7,6 +7,7 @@ import { AdminPage } from './pages/AdminPage';
 import { HomePage } from './pages/HomePage';
 import { TicketPage } from './pages/TicketPage';
 import { TvPage } from './pages/TvPage';
+import { QrPage } from './pages/QrPage';
 import { ShopHeader } from './components/ShopHeader';
 import { Card } from './components/ui';
 
@@ -28,6 +29,15 @@ export function App() {
           <TvPage key={route.slug} slug={route.slug} clientPath={route.slug === DEFAULT_SHOP_SLUG ? '/' : `/b/${route.slug}`} />
         ) : DEFAULT_SHOP_SLUG ? (
           <TvPage key={DEFAULT_SHOP_SLUG} slug={DEFAULT_SHOP_SLUG} clientPath="/" />
+        ) : (
+          <NoDefaultShop />
+        )
+      ) : route.name === 'qr' ? (
+        route.slug || DEFAULT_SHOP_SLUG ? (
+          <QrPage
+            slug={(route.slug ?? DEFAULT_SHOP_SLUG) as string}
+            clientPath={!route.slug || route.slug === DEFAULT_SHOP_SLUG ? '/' : `/b/${route.slug}`}
+          />
         ) : (
           <NoDefaultShop />
         )
