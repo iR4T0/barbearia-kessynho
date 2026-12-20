@@ -1,0 +1,35 @@
+plugins { id "com.android.application" }
+
+android {
+    namespace "br.com.kessynho.tv"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "br.com.kessynho.tv"
+        minSdk 21
+        targetSdk 34
+        versionCode Integer.parseInt(System.getenv("VERSION_CODE") ?: "1")
+        versionName "1." + (System.getenv("VERSION_CODE") ?: "1")
+    }
+
+    // Chave de debug fixa (não é segredo): permite instalar versões novas por cima da antiga.
+    signingConfigs {
+        fixa {
+            storeFile file("../tv.keystore")
+            storePassword "android"
+            keyAlias "androiddebugkey"
+            keyPassword "android"
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.fixa
+        }
+        debug { signingConfig signingConfigs.fixa }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
