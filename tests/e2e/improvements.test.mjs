@@ -94,6 +94,18 @@ try {
   });
 
   TV = await newPage(tv);
+  // Registra o que a TV fala e os toques do "dim-dom" (o navegador de teste não tem alto-falante).
+  await TV.addInitScript(() => {
+    window.__spoken = [];
+    window.__chimes = 0;
+    const real = window.speechSynthesis;
+    if (real) real.speak = (u) => window.__spoken.push(u.text);
+    const Osc = window.OscillatorNode;
+    if (Osc) {
+      const start = Osc.prototype.start;
+      Osc.prototype.start = function (...a) { window.__chimes++; return start.apply(this, a); };
+    }
+  });
   await step('Tela da TV abre com fila vazia, botão de ativar som e endereço para os clientes', async () => {
     await TV.goto(`${BASE}/tv`);
     await TV.getByTestId('tv-current').waitFor();
@@ -219,6 +231,9 @@ try {
   await step('CHAMAR PRÓXIMO: TV mostra 002 em destaque, sem recarregar', async () => {
     await admin.getByRole('button', { name: 'Chamar próximo' }).click();
     await TV.getByTestId('tv-call').getByText('002').waitFor(RT);
+    // Som: toca o "dim-dom" e fala a senha
+    await TV.waitForFunction(() => window.__spoken.includes('Senha 2. Pode vir para a cadeira.'), null, RT);
+    if (!(await TV.evaluate(() => window.__chimes)) ) throw new Error('não tocou o aviso');
     await TV.waitForTimeout(600);
     await shot(TV, '56-tv-chamada-tela-cheia');
     await TV.getByTestId('tv-call').waitFor({ state: 'detached', timeout: 12000 });

@@ -108,11 +108,24 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [soundOn]);
 
+  // Qualquer tecla ou toque depois também acorda o áudio (algumas TVs suspendem o som parado).
+  useEffect(() => {
+    if (!soundOn) return;
+    const wake = () => void audioRef.current?.resume().catch(() => undefined);
+    window.addEventListener('keydown', wake);
+    window.addEventListener('pointerdown', wake);
+    return () => {
+      window.removeEventListener('keydown', wake);
+      window.removeEventListener('pointerdown', wake);
+    };
+  }, [soundOn]);
+
   // Mantém a tela ligada (quando o aparelho permite) e pede de novo ao voltar para a aba.
   useEffect(() => {
     if (!soundOn) return;
     const nav = navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<WakeLockLike> } };
     const request = () => {
+      if (!document.hidden) void audioRef.current?.resume().catch(() => undefined);
       if (document.hidden || !nav.wakeLock) return;
       nav.wakeLock
         .request('screen')
@@ -183,6 +196,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
     } catch {
       /* sem áudio: segue só com o visual */
     }
+    if (callSoundRef.current) unlockSpeech('Som ligado');
     try {
       void document.documentElement.requestFullscreen?.().catch(() => undefined);
     } catch {
@@ -200,7 +214,10 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
     } catch {
       /* sem armazenamento: vale só até recarregar */
     }
-    if (on) playChime(audioRef.current);
+    if (on) {
+      playChime(audioRef.current);
+      unlockSpeech('Som da chamada ligado');
+    }
   }
 
   /** Música acabou: pede a próxima. Se o banco recusar (tocou menos de 15 s), tenta de novo em seguida. */
@@ -466,26 +483,60 @@ function Screen({ children, hideCursor = false }: { children: ReactNode; hideCur
   );
 }
 
-/** Fala o texto em português, se o aparelho tiver voz. */
+/** Voz em português do aparelho (as vozes às vezes chegam um pouco depois de abrir a página). */
+function ptVoice(synth: SpeechSynthesis): SpeechSynthesisVoice | undefined {
+  const voices = synth.getVoices();
+  return voices.find((v) => v.lang?.toLowerCase().replace('_', '-') === 'pt-br') ?? voices.find((v) => v.lang?.toLowerCase().startsWith('pt'));
+}
+
+function utter(synth: SpeechSynthesis, text: string) {
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'pt-BR';
+  u.rate = 0.95;
+  u.volume = 1;
+  const v = ptVoice(synth);
+  if (v) u.voice = v;
+  return u;
+}
+
+/**
+ * Libera a voz: o Chrome (e a maioria dos navegadores de TV) só deixa falar depois
+ * que a página falou uma vez durante um toque ou tecla. Chamar no "Aperte OK".
+ */
+function unlockSpeech(text: string) {
+  try {
+    const synth = window.speechSynthesis;
+    if (!synth) return;
+    synth.getVoices(); // começa a carregar as vozes
+    synth.cancel();
+    synth.resume();
+    synth.speak(utter(synth, text));
+  } catch {
+    /* sem voz */
+  }
+}
+
+/** Fala o texto em português, se o aparelho tiver voz. Repete uma vez, como nos painéis de senha. */
 function speak(text: string) {
   try {
     const synth = window.speechSynthesis;
     if (!synth) return;
-    synth.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'pt-BR';
-    u.rate = 0.95;
-    const pt = synth.getVoices().find((v) => v.lang?.toLowerCase().startsWith('pt'));
-    if (pt) u.voice = pt;
-    synth.speak(u);
-    // Repete uma vez, como nos painéis de senha tradicionais
-    window.setTimeout(() => {
-      const again = new SpeechSynthesisUtterance(text);
-      again.lang = u.lang;
-      if (u.voice) again.voice = u.voice;
-      again.rate = u.rate;
-      synth.speak(again);
-    }, 2600);
+    const go = () => {
+      synth.cancel();
+      synth.resume(); // o Chrome às vezes "trava" a voz depois de muito tempo parado
+      synth.speak(utter(synth, text));
+      synth.speak(utter(synth, text));
+    };
+    if (synth.getVoices().length > 0) return go();
+    // Vozes ainda carregando: espera um pouco, mas não deixa de falar.
+    let done = false;
+    const once = () => {
+      if (done) return;
+      done = true;
+      go();
+    };
+    synth.addEventListener?.('voiceschanged', once, { once: true } as AddEventListenerOptions);
+    window.setTimeout(once, 800);
   } catch {
     /* sem voz: fica só o som e o visual */
   }
