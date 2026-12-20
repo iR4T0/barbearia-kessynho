@@ -4,6 +4,7 @@
 import { ApiError, toApiError } from './errors';
 import { supabase } from './supabase';
 import type {
+  AdminSettings,
   AdminDashboard,
   AdminMe,
   AdminTicket,
@@ -81,3 +82,7 @@ export const adminCancelTicket = (ticketId: string, reason: string) =>
     p_ticket_id: ticketId,
     p_reason: reason.trim() === '' ? null : reason,
   });
+
+export const adminGetSettings = (shopId: string) => rpc<AdminSettings>('admin_get_settings', { p_shop: shopId });
+export const adminSaveSettings = (shopId: string, settings: Record<string, unknown>) =>
+  rpc<AdminSettings>('admin_save_settings', { p_shop: shopId, p_settings: settings });

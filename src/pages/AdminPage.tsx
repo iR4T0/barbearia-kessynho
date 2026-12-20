@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '../components/Button';
 import { CancelDialog, CloseQueueDialog, WalkinDialog } from '../components/admin/Dialogs';
 import { DaySummaryCard } from '../components/admin/DaySummaryCard';
+import { SettingsDialog } from '../components/admin/SettingsDialog';
 import { HistoryPanel } from '../components/admin/HistoryPanel';
 import { StatCard } from '../components/admin/StatCard';
 import { TicketRow } from '../components/admin/TicketRow';
@@ -93,6 +94,7 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
   const [walkinOpen, setWalkinOpen] = useState(false);
   const [cancelTarget, setCancelTarget] = useState<AdminTicket | null>(null);
   const [closeOpen, setCloseOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const { data, error, loading, live, refresh } = useLiveData<AdminDashboard>({
     fetcher: () => adminDashboard(shop.id),
@@ -205,6 +207,13 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
           >
             QR Code
           </a>
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            className="inline-flex min-h-10 items-center rounded-xl px-3 text-sm font-semibold text-gold-300 underline underline-offset-4"
+          >
+            Ajustes
+          </button>
           <Button size="sm" variant="ghost" onClick={onSignOut}>
             Sair
           </Button>
@@ -401,6 +410,16 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
         {q ? <DaySummaryCard tickets={tickets} timeZone={data.timezone} defaultOpen={status === 'closed'} /> : null}
         <HistoryPanel shopId={shop.id} refreshKey={data} />
       </div>
+
+      <SettingsDialog
+        open={settingsOpen}
+        shopId={shop.id}
+        onClose={() => setSettingsOpen(false)}
+        onSaved={() => {
+          toast.show('Ajustes salvos.', 'success');
+          void refresh();
+        }}
+      />
 
       <WalkinDialog
         open={walkinOpen}

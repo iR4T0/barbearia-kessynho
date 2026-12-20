@@ -28,6 +28,7 @@ await build({
     'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(apiUrl),
     'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('anon-key-de-teste'),
     'import.meta.env.VITE_DEFAULT_SHOP_SLUG': JSON.stringify(slug),
+    'import.meta.env.PROD': 'false',
     'process.env.NODE_ENV': '"development"',
   },
   nodePaths: ['/opt/npm-tools/node_modules'],

@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '../components/Button';
+import { InstallHint } from '../components/InstallHint';
 import { Modal } from '../components/Modal';
 import { TakeTicketForm } from '../components/TakeTicketForm';
 import { SiteHeader } from '../components/SiteHeader';
@@ -106,13 +107,22 @@ export function HomePage({ slug }: { slug: string }) {
 
   const state = STATE_LABEL[data.state];
   const queue = data.queue;
-  const canTake = data.state === 'open';
+  const online = data.online;
+  const onlineClosed = data.state === 'open' && online?.closed_reason ? online.closed_reason : null;
+  const canTake = data.state === 'open' && !onlineClosed;
   const activeTicket: TicketView | null =
     myTicket && isActiveStatus(myTicket.ticket.status) && myTicket.queue.state !== 'ended' ? myTicket : null;
   const info = data.info;
 
   const waiting = queue?.waiting_count ?? 0;
-  const note = data.state === 'open' ? null : stateHelp(data);
+  const note =
+    onlineClosed === 'cutoff'
+      ? `A retirada pelo celular terminou às ${online?.until ?? ''}. Quem já tem senha continua na fila. Fale com o barbeiro na barbearia.`
+      : onlineClosed === 'limit'
+        ? 'As senhas pelo celular de hoje acabaram. Quem já tem senha continua na fila. Fale com o barbeiro na barbearia.'
+        : data.state === 'open'
+          ? null
+          : stateHelp(data);
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pb-6">
@@ -138,7 +148,12 @@ export function HomePage({ slug }: { slug: string }) {
           <p>
             <strong className="text-[#141a26]">{waiting}</strong> {pluralize(waiting, 'pessoa aguardando', 'pessoas aguardando')}
           </p>
-          {data.state === 'open' && queue?.estimated_wait_minutes != null ? (
+          {canTake && online?.remaining != null && online.remaining <= 10 ? (
+            <p className="mt-0.5 font-semibold text-gold-600" data-testid="online-remaining">
+              {online.remaining === 1 ? 'Resta 1 senha pelo celular hoje.' : `Restam ${online.remaining} senhas pelo celular hoje.`}
+            </p>
+          ) : null}
+          {canTake && queue?.estimated_wait_minutes != null ? (
             <p className="mt-0.5" data-testid="home-wait-estimate">
               {queue.estimated_wait_minutes === 0 ? (
                 'Sem espera: pegue sua senha e venha.'
@@ -189,7 +204,11 @@ export function HomePage({ slug }: { slug: string }) {
         </Button>
       </div>
 
-      <section id="fila" className="mt-12 scroll-mt-6">
+      <div className="mt-6">
+        <InstallHint />
+      </div>
+
+      <section id="fila" className="mt-10 scroll-mt-6">
         <h2 className="text-xl font-bold text-cream">Fila ao vivo</h2>
         {queue && queue.next_numbers.length > 0 ? (
           <ul className="mt-3 flex flex-wrap gap-2">
@@ -222,7 +241,10 @@ export function HomePage({ slug }: { slug: string }) {
               ))}
           </ul>
         ) : null}
-        <p className="mt-3 text-sm text-cream/55">Senha pelo celular {weekdaysText(data.operating_weekdays)}.</p>
+        <p className="mt-3 text-sm text-cream/55">
+          Senha pelo celular {weekdaysText(data.operating_weekdays)}
+          {online?.until ? `, até as ${online.until}` : ''}.
+        </p>
         {info?.address ? (
           <a
             className="mt-3 inline-block text-[15px] text-cream/80 underline underline-offset-4"

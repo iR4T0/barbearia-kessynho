@@ -255,6 +255,28 @@ try {
     await p2.context().close();
     await p.context().close();
   });
+
+  await step('Ajustes: barbeiro limita as senhas pelo celular e põe o endereço; a página do cliente obedece', async () => {
+    await admin.getByRole('button', { name: 'Ajustes' }).click();
+    const dlg = admin.getByRole('dialog');
+    await dlg.getByLabel('Limite de senhas pelo celular por dia').waitFor();
+    await dlg.getByLabel('Limite de senhas pelo celular por dia').fill('2');
+    await dlg.getByLabel('Endereço').fill('Rua das Flores, 10 - Centro');
+    await shot(admin, '28-admin-ajustes');
+    await dlg.getByRole('button', { name: 'Salvar ajustes' }).click();
+    await admin.getByText('Ajustes salvos.').waitFor();
+    const p = await newPage(mobile);
+    await p.goto(`${BASE}/`);
+    await p.getByText('As senhas pelo celular de hoje acabaram', { exact: false }).waitFor(RT);
+    eq(await p.getByRole('button', { name: 'Pegar minha senha' }).isDisabled(), true, 'botão bloqueado no limite');
+    await p.getByRole('link', { name: 'Rua das Flores, 10 - Centro' }).waitFor();
+    await shot(p, '29-cliente-limite');
+    // Balcão continua liberado para o barbeiro
+    await admin.getByRole('button', { name: 'Adicionar cliente presencial' }).click();
+    await admin.getByRole('dialog').getByRole('button', { name: 'Emitir senha' }).click();
+    await admin.getByRole('dialog').getByRole('button', { name: 'Fechar' }).last().click();
+    await p.context().close();
+  });
 } catch {
   /* mensagem já impressa em step() */
 }

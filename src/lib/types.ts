@@ -40,6 +40,24 @@ export interface PublicQueue {
     instagram: string | null;
     hours_note: string | null;
   };
+  /** Regras da retirada pelo celular (ajustes do barbeiro). */
+  online?: {
+    until: string | null;
+    daily_limit: number | null;
+    remaining: number | null;
+    closed_reason: 'cutoff' | 'limit' | null;
+  };
+}
+
+export interface AdminSettings {
+  weekdays: number[];
+  daily_limit: number | null;
+  online_until: string | null;
+  default_service_minutes: number;
+  address: string | null;
+  whatsapp: string | null;
+  instagram: string | null;
+  hours_note: string | null;
 }
 
 export interface NotFound {

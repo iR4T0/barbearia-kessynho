@@ -134,4 +134,42 @@ select t.eq('corrige o numero com a fila vazia', :'nn', '280');
 select (public.admin_add_walkin(:'shop_a', 'Balcao', null))->>'number' as wn \gset
 select t.eq('presencial segue o numero escolhido', :'wn', '280');
 
+
+\echo '--- Ajustes do barbeiro (0011) ---'
+:as_root
+select t.at('2027-02-13 08:00:00-03');
+:as_a
+select public.admin_open_queue(:'shop_a') as x \gset
+select public.admin_save_settings(:'shop_a', '{"weekdays":[6,0],"daily_limit":"2","online_until":"17:00","default_service_minutes":"25","whatsapp":"+55 (28) 99916-1334","instagram":"@kessynho07","hours_note":"Sábado, das 8h às 19h.","address":""}'::jsonb) as st \gset
+select t.eq('salva dias', (:'st'::jsonb)->>'weekdays', '[0, 6]');
+select t.eq('limpa whatsapp (tira 55 e simbolos)', (:'st'::jsonb)->>'whatsapp', '28999161334');
+select t.eq('tira @ do instagram', (:'st'::jsonb)->>'instagram', 'kessynho07');
+select t.eq('endereco vazio vira nulo', coalesce((:'st'::jsonb)->>'address', '-'), '-');
+select t.eq('horario para parar', (:'st'::jsonb)->>'online_until', '17:00');
+select t.raises('sem nenhum dia', format($$select public.admin_save_settings(%L, '{"weekdays":[],"default_service_minutes":"30"}')$$, :'shop_a'), 'NO_WEEKDAYS');
+select t.raises('limite invalido', format($$select public.admin_save_settings(%L, '{"weekdays":[6],"daily_limit":"0","default_service_minutes":"30"}')$$, :'shop_a'), 'INVALID_DAILY_LIMIT');
+select t.raises('hora invalida', format($$select public.admin_save_settings(%L, '{"weekdays":[6],"online_until":"25:00","default_service_minutes":"30"}')$$, :'shop_a'), 'INVALID_ONLINE_UNTIL');
+select t.raises('whatsapp invalido', format($$select public.admin_save_settings(%L, '{"weekdays":[6],"whatsapp":"123","default_service_minutes":"30"}')$$, :'shop_a'), 'INVALID_WHATSAPP');
+:as_anon
+select t.raises('anon nao le ajustes', format($$select public.admin_get_settings(%L)$$, :'shop_a'), 'permission denied');
+select t.eq('publico: restam 2 senhas', public.get_public_queue('barbearia-a')->'online'->>'remaining', '2');
+select public.issue_ticket_online('barbearia-a', 'Lim Um', null, null) as l1 \gset
+select public.issue_ticket_online('barbearia-a', 'Lim Dois', null, null) as l2 \gset
+select t.raises('limite do dia pelo celular', $$select public.issue_ticket_online('barbearia-a', 'Lim Tres', null, null)$$, 'DAILY_LIMIT_REACHED');
+select t.eq('publico: motivo limite', public.get_public_queue('barbearia-a')->'online'->>'closed_reason', 'limit');
+:as_a
+select (public.admin_add_walkin(:'shop_a', 'Balcao Livre', null))->>'status' as ws \gset
+select t.eq('presencial passa do limite', :'ws', 'waiting');
+:as_root
+select t.at('2027-02-13 17:05:00-03');
+update public.barbershop_settings set daily_limit = null where barbershop_id = :'shop_a';
+:as_anon
+select t.raises('depois do horario pelo celular', $$select public.issue_ticket_online('barbearia-a', 'Tarde', null, null)$$, 'ONLINE_CLOSED_TODAY');
+select t.eq('publico: motivo horario', public.get_public_queue('barbearia-a')->'online'->>'closed_reason', 'cutoff');
+:as_root
+select t.at('2027-02-14 09:00:00-03');
+:as_a
+select (public.admin_open_queue(:'shop_a'))->>'status' as os \gset
+select t.eq('domingo virou dia de fila', :'os', 'open');
+
 \echo 'MELHORIAS: TODOS OS TESTES PASSARAM'
