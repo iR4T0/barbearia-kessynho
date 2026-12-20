@@ -23,11 +23,13 @@ interface Props {
   onEnded?: (version: number) => void;
   /** O navegador já liberou o som (alguém apertou OK/tocou na tela). */
   unlocked?: boolean;
+  /** Vídeo grande na tela (em vez do cantinho). */
+  big?: boolean;
   className?: string;
 }
 
 /** Player do YouTube no cantinho da TV. */
-export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, music, onEnded, unlocked: unlockedProp = false, className = '' }, ref) {
+export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, music, onEnded, unlocked: unlockedProp = false, big = false, className = '' }, ref) {
   const box = useRef<HTMLDivElement>(null);
   const player = useRef<YtPlayer | null>(null);
   const ready = useRef(false);
@@ -260,14 +262,14 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
   if (!mode) return null;
   return (
     <div className={className} data-testid="tv-music">
-      <div className="relative aspect-video overflow-hidden rounded-[1.6vh] bg-black">
+      <div className={`relative aspect-video overflow-hidden bg-black ${big ? 'rounded-[2.4vh]' : 'rounded-[1.6vh]'}`}>
         {failed ? (
           <p className="absolute inset-0 grid place-items-center px-[1vw] text-center text-[2vh] text-cream/50">Não foi possível tocar a música.</p>
         ) : null}
         <div ref={box} className={`absolute inset-0 ${failed ? 'hidden' : ''}`} />
       </div>
       {current ? (
-        <p className="mt-[1vh] truncate text-[2.2vh] text-cream/70" data-testid="tv-music-title">
+        <p className={`mt-[1vh] truncate text-cream/70 ${big ? 'text-[2.8vh]' : 'text-[2.2vh]'}`} data-testid="tv-music-title">
           {music?.playing ? 'Tocando' : 'Pausada'}: <span className="text-cream">{(radio && nowTitle) || current.title}</span>
         </p>
       ) : null}

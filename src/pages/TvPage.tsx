@@ -197,7 +197,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
   const musicState = data.tv?.music ?? null;
   const music = (musicState && musicState.queue.length > 0) || data.tv?.youtube ? true : false;
   // Menos linhas de "Próximas" quando a música e o recado ocupam espaço.
-  const maxNext = 4 - (music ? 1 : 0) - (music && data.notice?.text ? 1 : 0);
+  const maxNext = music ? (data.notice?.text ? 2 : 3) : 4;
   const next = (q?.next_numbers ?? []).slice(0, maxNext);
   const more = q ? Math.max(q.waiting_count - next.length, 0) : 0;
   const clientUrl = `${window.location.origin}${clientPath}`;
@@ -220,7 +220,95 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
         </div>
       </header>
 
-      {showQueue ? (
+      {music ? (
+        // Com música: o vídeo grande na tela e a senha ao lado.
+        <div className="mt-[3vh] grid min-h-0 flex-1 grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)] gap-[2.5vw]" data-testid="tv-video-layout">
+          <div className="flex min-h-0 items-start justify-center">
+            <TvMusic
+              ref={musicRef}
+              url={data.tv?.youtube}
+              music={musicState}
+              onEnded={musicEnded}
+              unlocked={soundOn}
+              big
+              className={data.notice?.text ? 'w-[min(100%,112vh)]' : 'w-[min(100%,132vh)]'}
+            />
+          </div>
+          <section className="flex min-h-0 flex-col gap-[2vh]">
+            {showQueue ? (
+              <>
+                <div aria-live="assertive" className="ticket-paper flex flex-col text-center">
+                  <div className="flex flex-col items-center justify-center px-[1.5vw] pt-[2vh]">
+                    {q?.current_number != null ? (
+                      <>
+                        <p className="text-[2.8vh] font-semibold text-[#5b6476]">Senha</p>
+                        <p className="ticket-number text-[min(19vh,10vw)]" data-testid="tv-current">
+                          {formatTicketNumber(q.current_number)}
+                        </p>
+                      </>
+                    ) : (
+                      <p className="py-[2vh] font-display text-[4.6vh] leading-tight text-[#141a26]" data-testid="tv-current">
+                        Já vamos chamar
+                      </p>
+                    )}
+                  </div>
+                  <div className="ticket-perf px-[1.5vw] py-[1.6vh] text-[2.6vh]">
+                    {q?.current_number != null ? (
+                      <p className="font-semibold text-gold-600">Pode vir para a cadeira</p>
+                    ) : q && q.waiting_count > 0 ? (
+                      <p className="text-[#3a4252]">
+                        <strong className="text-[#141a26]">{q.waiting_count}</strong>{' '}
+                        {pluralize(q.waiting_count, 'pessoa aguardando', 'pessoas aguardando')}
+                      </p>
+                    ) : (
+                      <p className="text-[#3a4252]">Fila aberta</p>
+                    )}
+                  </div>
+                </div>
+                <div>
+                  <h2 className="text-[2.4vh] font-semibold text-cream/60">Próximas</h2>
+                  {next.length > 0 ? (
+                    <ol className="mt-[0.6vh]">
+                      {next.map((n, i) => (
+                        <li
+                          key={n}
+                          className={`flex items-center justify-between border-b border-white/10 py-[0.9vh] font-display tabular-nums ${
+                            i === 0 ? 'text-[6vh] text-cream' : 'text-[4.2vh] text-cream/65'
+                          }`}
+                        >
+                          <span className="leading-none">{formatTicketNumber(n)}</span>
+                          {i === 0 ? (
+                            <span className="rounded-full bg-gold-500 px-[1vw] py-[0.4vh] font-sans text-[2vh] font-semibold text-white">a seguir</span>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <p className="mt-[1vh] text-[2.8vh] text-cream/55">Ninguém aguardando.</p>
+                  )}
+                  {more > 0 ? <p className="mt-[1vh] text-[2.4vh] text-cream/55">e mais {more}</p> : null}
+                </div>
+                {takingOnline ? (
+                  <div className="mt-auto">
+                    <QrBlock url={clientUrl} short={clientShort} wait={q?.estimated_wait_minutes ?? null} compact />
+                  </div>
+                ) : null}
+              </>
+            ) : (
+              <div className="flex flex-1 flex-col justify-center gap-[2vh]">
+                <p className="font-display text-[5vh] leading-tight text-cream" data-testid="tv-state">
+                  {STATE_TEXT[data.state as Exclude<QueueState, 'open'>]}
+                </p>
+                {data.state === 'paused' && q ? (
+                  <p className="text-[3vh] text-cream/65">
+                    {q.waiting_count} {pluralize(q.waiting_count, 'pessoa aguardando', 'pessoas aguardando')}
+                  </p>
+                ) : null}
+              </div>
+            )}
+          </section>
+        </div>
+      ) : showQueue ? (
         <div className="mt-[3.5vh] grid min-h-0 flex-1 grid-cols-[1.5fr_1fr] gap-[3vw]">
           {/* Senha chamada */}
           <section aria-live="assertive" className="ticket-paper flex min-h-0 flex-col text-center">
@@ -279,9 +367,6 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
             {more > 0 ? <p className="mt-[1.5vh] text-[2.8vh] text-cream/55">e mais {more}</p> : null}
 
             <div className="mt-auto flex flex-col gap-[2vh] pt-[2vh]">
-              {music ? (
-                <TvMusic ref={musicRef} url={data.tv?.youtube} music={musicState} onEnded={musicEnded} unlocked={soundOn} className="w-[36vh] max-w-full" />
-              ) : null}
               {takingOnline ? (
                 <QrBlock url={clientUrl} short={clientShort} wait={q?.estimated_wait_minutes ?? null} />
               ) : null}
@@ -297,9 +382,6 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
             <p className="text-[3.6vh] text-cream/65">
               {q.waiting_count} {pluralize(q.waiting_count, 'pessoa aguardando', 'pessoas aguardando')}
             </p>
-          ) : null}
-          {music ? (
-            <TvMusic ref={musicRef} url={data.tv?.youtube} music={musicState} onEnded={musicEnded} unlocked={soundOn} className="w-[50vh]" />
           ) : null}
         </div>
       )}
@@ -341,12 +423,12 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
   );
 }
 
-function QrBlock({ url, short, wait }: { url: string; short: string; wait: number | null }) {
+function QrBlock({ url, short, wait, compact = false }: { url: string; short: string; wait: number | null; compact?: boolean }) {
   return (
-    <div className="flex items-center gap-[1.6vw] rounded-[2.4vh] bg-graphite-700 p-[2vh]" data-testid="tv-qr">
-      <QrCode value={url} className="size-[17vh] shrink-0 rounded-[1.2vh]" title="QR Code para pegar senha pelo celular" />
+    <div className={`flex items-center rounded-[2.4vh] bg-graphite-700 ${compact ? 'gap-[1.2vw] p-[1.4vh]' : 'gap-[1.6vw] p-[2vh]'}`} data-testid="tv-qr">
+      <QrCode value={url} className={`${compact ? 'size-[13vh]' : 'size-[17vh]'} shrink-0 rounded-[1.2vh]`} title="QR Code para pegar senha pelo celular" />
       <div className="min-w-0">
-        <p className="font-display text-[3.4vh] leading-tight text-cream">Pegue sua senha pelo celular</p>
+        <p className={`font-display leading-tight text-cream ${compact ? 'text-[2.8vh]' : 'text-[3.4vh]'}`}>Pegue sua senha pelo celular</p>
         <p className="mt-[0.8vh] truncate text-[2.4vh] text-cream/60">{short}</p>
         {wait != null && wait > 0 ? (
           <p className="mt-[0.8vh] text-[2.4vh] text-cream/60">
