@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { type ReactNode, forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { loadYoutubeApi, parseYoutube, radioList, type YtPlayer } from '../lib/youtube';
 import type { MusicState } from '../lib/types';
 
@@ -21,6 +21,8 @@ interface Props {
   music?: MusicState | null;
   /** A música atual acabou (ou não pôde tocar): a TV pede a próxima. */
   onEnded?: (version: number) => void;
+  /** Botões por cima do vídeo (Voltar, Pausar, Pular), usados com o controle da TV. */
+  controls?: ReactNode;
   /** O navegador já liberou o som (alguém apertou OK/tocou na tela). */
   unlocked?: boolean;
   /** Vídeo grande na tela (em vez do cantinho). */
@@ -29,7 +31,7 @@ interface Props {
 }
 
 /** Player do YouTube no cantinho da TV. */
-export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, music, onEnded, unlocked: unlockedProp = false, big = false, className = '' }, ref) {
+export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, music, onEnded, controls, unlocked: unlockedProp = false, big = false, className = '' }, ref) {
   const box = useRef<HTMLDivElement>(null);
   const player = useRef<YtPlayer | null>(null);
   const ready = useRef(false);
@@ -327,6 +329,7 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
         <div ref={box} className={`absolute inset-0 ${failed ? 'hidden' : ''}`} />
         {/* Capa transparente: o vídeo não recebe o mouse, então a setinha some também em cima dele. */}
         <div className="absolute inset-0" aria-hidden="true" data-testid="tv-music-cover" />
+        {controls}
       </div>
       {current ? (
         <p className={`mt-[calc(var(--u)*1)] truncate text-cream/70 ${big ? 'text-[length:calc(var(--u)*2.8)]' : 'text-[length:calc(var(--u)*2.2)]'}`} data-testid="tv-music-title">

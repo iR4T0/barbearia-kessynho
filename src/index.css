@@ -143,3 +143,7 @@ html.tv-hide-cursor iframe { pointer-events: none; }
 .tv-call .ticket-perf::before { left: -2vh; }
 .tv-call .ticket-perf::after { right: -2vh; }
 @media (prefers-reduced-motion: reduce) { .tv-call, .tv-call-number, .tv-call-ticket, .barber-pole { animation: none; } }
+
+/* Botões no próprio vídeo da TV: aparecem quando o controle chega neles, como no YouTube. */
+.tv-video-controls { opacity: 0; transition: opacity .2s; }
+.tv-video-controls:focus-within { opacity: 1; }

@@ -583,6 +583,21 @@ try {
     await TV.getByTestId('tv-call').getByText(depois).waitFor({ timeout: 15000 });
     await shot(TV, '63-tv-chamada-pelo-controle');
     await TV.getByTestId('tv-call').waitFor({ state: 'detached', timeout: 12000 });
+    // Botões no próprio vídeo, igual no YouTube: escondidos até o controle chegar neles
+    const ctl = TV.getByTestId('tv-music-controls');
+    eq(await ctl.evaluate((el) => getComputedStyle(el).opacity), '0', 'botões do vídeo escondidos');
+    await TV.getByTestId('tv-music-toggle').focus();
+    await TV.waitForTimeout(300);
+    eq(await ctl.evaluate((el) => getComputedStyle(el).opacity), '1', 'botões do vídeo aparecem com o foco');
+    await shot(TV, '64-tv-botoes-no-video');
+    await TV.keyboard.press('Enter');
+    await TV.getByRole('button', { name: 'Tocar', exact: true }).waitFor({ timeout: 15000 });
+    await TV.keyboard.press('Enter');
+    await TV.getByRole('button', { name: 'Pausar', exact: true }).waitFor({ timeout: 15000 });
+    await TV.evaluate(() => { window.__ytCalls.length = 0; });
+    await TV.getByTestId('tv-music-skip').focus();
+    await TV.keyboard.press('Enter');
+    await ytWait(TV, () => window.__ytCalls.some((c) => c === 'nextVideo' || c.startsWith('load') || c.startsWith('playlist') || c.startsWith('cue')), RT);
   });
 
   await step('Painel no celular (360 px): nada vaza para o lado, atalhos arrumados e código da TV à vista', async () => {

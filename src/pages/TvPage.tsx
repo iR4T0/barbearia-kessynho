@@ -266,7 +266,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
   }
 
   /** Chamar pelo controle: usa o código da TV (o mesmo da pesquisa de música). */
-  async function remoteCall(action: 'call_next' | 'recall') {
+  async function remoteCall(action: 'call_next' | 'recall' | 'skip' | 'back' | 'next' | 'prev' | 'pause' | 'resume') {
     if (remoteBusy) return;
     const code = readCode();
     if (!code) {
@@ -328,6 +328,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
 
   const q = data.queue;
   const musicState = data.tv?.music ?? null;
+  const musicRadio = !!musicState && musicState.queue.length > 0 && musicState.idx >= musicState.queue.length - 1 && !!musicState.queue[musicState.idx]?.radio;
   const hasMusic = (musicState && musicState.queue.length > 0) || data.tv?.youtube ? true : false;
   // A tela do vídeo aparece sempre: sem música escolhida, mostra como colocar uma.
   const music = true;
@@ -378,7 +379,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
                 type="button"
                 data-tv-btn
                 data-testid="tv-call-next"
-                disabled={remoteBusy}
+                aria-disabled={remoteBusy}
                 onClick={() => void remoteCall('call_next')}
                 className="bg-white text-ink rounded-full px-[1.4vw] py-[calc(var(--u)*0.8)] text-[length:calc(var(--u)*2.2)] font-semibold outline-none focus:ring-[length:calc(var(--u)*0.5)] focus:ring-white focus:ring-offset-[length:calc(var(--u)*0.3)] focus:ring-offset-ink disabled:opacity-60"
               >
@@ -389,7 +390,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
                   type="button"
                   data-tv-btn
                   data-testid="tv-recall"
-                  disabled={remoteBusy}
+                  aria-disabled={remoteBusy}
                   onClick={() => void remoteCall('recall')}
                   className="bg-white/[0.1] text-cream rounded-full px-[1.4vw] py-[calc(var(--u)*0.8)] text-[length:calc(var(--u)*2.2)] font-semibold outline-none focus:ring-[length:calc(var(--u)*0.5)] focus:ring-white focus:ring-offset-[length:calc(var(--u)*0.3)] focus:ring-offset-ink disabled:opacity-60"
                 >
@@ -437,6 +438,25 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
               onEnded={musicEnded}
               unlocked={soundOn}
               big
+              controls={
+                soundOn && musicState && musicState.queue.length > 0 ? (
+              <div className="tv-video-controls absolute inset-0 z-10 flex items-center justify-center gap-[5vw] bg-black/40" data-testid="tv-music-controls">
+                <button type="button" data-tv-btn data-testid="tv-music-back" aria-label="Voltar música" aria-disabled={remoteBusy} onClick={() => void remoteCall(musicRadio ? 'back' : 'prev')} className={`${musicBtn} size-[calc(var(--u)*11)]`}>
+                  <svg viewBox="0 0 24 24" className="size-1/2" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z" /></svg>
+                </button>
+                <button type="button" data-tv-btn data-testid="tv-music-toggle" aria-label={musicState.playing ? 'Pausar' : 'Tocar'} aria-disabled={remoteBusy} onClick={() => void remoteCall(musicState.playing ? 'pause' : 'resume')} className={`${musicBtn} size-[calc(var(--u)*15)]`}>
+                  {musicState.playing ? (
+                    <svg viewBox="0 0 24 24" className="size-1/2" fill="currentColor" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z" /></svg>
+                  ) : (
+                    <svg viewBox="0 0 24 24" className="size-1/2" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z" /></svg>
+                  )}
+                </button>
+                <button type="button" data-tv-btn data-testid="tv-music-skip" aria-label="Pular música" aria-disabled={remoteBusy} onClick={() => void remoteCall(musicRadio ? 'skip' : 'next')} className={`${musicBtn} size-[calc(var(--u)*11)]`}>
+                  <svg viewBox="0 0 24 24" className="size-1/2" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z" /></svg>
+                </button>
+              </div>
+            ) : null
+              }
               className={`w-full ${!noticeText ? 'max-w-[calc(var(--u)*136)]' : noticeText.length > 80 ? 'max-w-[calc(var(--u)*104)]' : 'max-w-[calc(var(--u)*112)]'}`}
             />
             {!hasMusic ? (
@@ -490,7 +510,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
       {searchOpen ? (
         <TvSearch
           slug={slug}
-          radio={!!musicState && musicState.queue.length > 0 && musicState.idx >= musicState.queue.length - 1 && !!musicState.queue[musicState.idx]?.radio}
+          radio={musicRadio}
           onClose={() => {
             setSearchOpen(false);
             window.setTimeout(() => document.querySelector<HTMLElement>('[data-testid="tv-search-open"]')?.focus(), 30);
@@ -659,6 +679,9 @@ function QrBlock({ url, short, wait, taking, compact = false }: { url: string; s
     </div>
   );
 }
+
+const musicBtn =
+  'grid place-items-center rounded-full bg-black/45 text-white outline-none transition-transform focus:scale-110 focus:bg-white focus:text-ink disabled:opacity-60';
 
 function Screen({ children, hideCursor = false }: { children: ReactNode; hideCursor?: boolean }) {
   return (
