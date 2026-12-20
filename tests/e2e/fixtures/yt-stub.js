@@ -10,17 +10,52 @@
     el.replaceWith(box);
     this.state = -1;
     this.opts = opts;
-    window.__ytCalls.push('new:' + (opts.videoId || ''));
     window.__ytPlayer = this;
-    window.__ytEnd = function () { self.state = 0; opts.events.onStateChange({ data: 0 }); };
+    this.list = null;
+    this.index = -1;
+    this.vid = opts.videoId || '';
+    if (opts.playerVars && opts.playerVars.list) this.setList(opts.playerVars.list);
+    window.__ytCalls.push('new:' + (opts.videoId || '') + (this.list ? '|' + opts.playerVars.list : ''));
+    // fimDoRadio: simula o fim da última música do Mix.
+    window.__ytEnd = function (fimDoRadio) {
+      if (fimDoRadio && self.list) self.index = self.list.length - 1;
+      self.state = 0;
+      opts.events.onStateChange({ data: 0 });
+    };
     setTimeout(function () { opts.events.onReady({}); }, 50);
   }
   Player.prototype.playVideo = function () { this.state = 1; window.__ytCalls.push('play'); };
   Player.prototype.pauseVideo = function () { this.state = 2; window.__ytCalls.push('pause'); };
   Player.prototype.getPlayerState = function () { return this.state; };
   Player.prototype.setVolume = function (v) { window.__ytCalls.push('vol:' + v); };
-  Player.prototype.loadVideoById = function (id) { this.state = 1; window.__ytCalls.push('load:' + id); };
-  Player.prototype.cueVideoById = function (id) { this.state = 5; window.__ytCalls.push('cue:' + id); };
+  Player.prototype.loadVideoById = function (id) { this.state = 1; this.list = null; this.vid = id; window.__ytCalls.push('load:' + id); };
+  Player.prototype.cueVideoById = function (id) { this.state = 5; this.list = null; this.vid = id; window.__ytCalls.push('cue:' + id); };
+  // Mix "RD<id>": a música escolhida e mais duas parecidas.
+  Player.prototype.setList = function (list) {
+    var id = list.replace(/^RD/, '');
+    this.list = [id, 'radio000001', 'radio000002'];
+    this.index = 0;
+    this.vid = id;
+  };
+  Player.prototype.loadPlaylist = function (o) { this.setList(o.list); this.state = 1; window.__ytCalls.push('playlist:' + o.list); };
+  Player.prototype.cuePlaylist = function (o) { this.setList(o.list); this.state = 5; window.__ytCalls.push('cueplaylist:' + o.list); };
+  Player.prototype.getPlaylist = function () { return this.list; };
+  Player.prototype.getPlaylistIndex = function () { return this.index; };
+  Player.prototype.nextVideo = function () {
+    if (this.list && this.index < this.list.length - 1) { this.index++; this.vid = this.list[this.index]; }
+    window.__ytCalls.push('nextVideo');
+    this.state = 1;
+    this.opts.events.onStateChange({ data: 1 });
+  };
+  Player.prototype.previousVideo = function () {
+    if (this.list && this.index > 0) { this.index--; this.vid = this.list[this.index]; }
+    window.__ytCalls.push('previousVideo');
+    this.state = 1;
+    this.opts.events.onStateChange({ data: 1 });
+  };
+  Player.prototype.getVideoData = function () {
+    return { video_id: this.vid, title: this.vid.indexOf('radio') === 0 ? 'Sugerida pelo YouTube ' + this.vid.slice(-1) : '' };
+  };
   Player.prototype.destroy = function () { window.__ytCalls.push('destroy'); };
   window.YT = { Player: Player };
   setTimeout(function () { window.onYouTubeIframeAPIReady && window.onYouTubeIframeAPIReady(); }, 0);

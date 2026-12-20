@@ -66,7 +66,7 @@ export const adminSetNextNumber = (shopId: string, next: number, renumber: boole
   rpc('admin_set_next_number', { p_shop: shopId, p_next: next, p_renumber: renumber });
 export const adminSetNotice = (shopId: string, text: string) =>
   rpc<ShopNotice | null>('admin_set_notice', { p_shop: shopId, p_text: text });
-export type MusicAction = 'add' | 'remove' | 'play' | 'pause' | 'resume' | 'next' | 'prev' | 'clear' | 'volume';
+export type MusicAction = 'add' | 'remove' | 'play' | 'pause' | 'resume' | 'next' | 'prev' | 'skip' | 'back' | 'clear' | 'volume';
 export const adminMusic = (shopId: string, action: MusicAction, payload: Record<string, unknown> = {}) =>
   rpc<MusicState>('admin_music', { p_shop: shopId, p_action: action, p_payload: payload });
 export const adminPauseQueue = (shopId: string) => rpc('admin_pause_queue', { p_shop: shopId });

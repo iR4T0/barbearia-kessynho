@@ -32,6 +32,8 @@ export interface MusicItem {
   title: string;
   channel: string;
   key: string;
+  /** Depois dela, o YouTube escolhe as próximas (rádio). */
+  radio?: boolean;
 }
 
 export interface MusicState {
@@ -40,6 +42,8 @@ export interface MusicState {
   playing: boolean;
   volume: number;
   version: number;
+  skip_seq?: number;
+  back_seq?: number;
 }
 
 export interface PublicQueue {

@@ -253,6 +253,26 @@ select t.eq('sem o campo mantem a chave', (:'st'::jsonb)->>'youtube_api_key', 'A
 :as_anon
 select t.ok('chave nunca vai para o publico', not (public.get_public_queue('barbearia-a')::text ~ 'AIzaSy'));
 
+\echo '--- Radio do YouTube (0016) ---'
+:as_a
+select public.admin_music(:'shop_a', 'clear') as m \gset
+select public.admin_music(:'shop_a', 'add', '{"item":{"id":"ddddddddddd","title":"Musica D"}}') as m \gset
+select t.eq('musica nova vem com radio', (:'m'::jsonb)->'queue'->0->>'radio', 'true');
+select t.eq('comeca sem pulos', (:'m'::jsonb)->>'skip_seq', '0');
+select public.admin_music(:'shop_a', 'add', '{"item":{"id":"eeeeeeeeeee","title":"Musica E"},"radio":false}') as m \gset
+select t.eq('pode vir sem radio', (:'m'::jsonb)->'queue'->1->>'radio', 'false');
+select public.admin_music(:'shop_a', 'pause') as m \gset
+select (:'m'::jsonb)->>'version' as ver0 \gset
+select public.admin_music(:'shop_a', 'skip') as m \gset
+select t.eq('pular dentro do radio', (:'m'::jsonb)->>'skip_seq', '1');
+select t.eq('pular no radio nao troca a musica da fila', (:'m'::jsonb)->>'idx', '0');
+select t.eq('pular no radio volta a tocar', (:'m'::jsonb)->>'playing', 'true');
+select t.ok('pular muda a versao', ((:'m'::jsonb)->>'version')::int > :'ver0'::int);
+select public.admin_music(:'shop_a', 'back') as m \gset
+select t.eq('voltar dentro do radio', (:'m'::jsonb)->>'back_seq', '1');
+:as_anon
+select t.eq('TV ve os pulos', public.get_public_queue('barbearia-a')->'tv'->'music'->>'skip_seq', '1');
+
 \echo '--- Chamar de novo e servicos (0015) ---'
 :as_root
 select t.at('2027-02-20 09:00:00-03');

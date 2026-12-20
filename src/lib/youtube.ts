@@ -37,6 +37,13 @@ export interface YtPlayer {
   setVolume(v: number): void;
   loadVideoById(id: string): void;
   cueVideoById(id: string): void;
+  loadPlaylist(opts: { list: string; listType: 'playlist'; index?: number }): void;
+  cuePlaylist(opts: { list: string; listType: 'playlist'; index?: number }): void;
+  nextVideo(): void;
+  previousVideo(): void;
+  getPlaylist(): string[] | null;
+  getPlaylistIndex(): number;
+  getVideoData?(): { title?: string; video_id?: string };
   destroy(): void;
 }
 interface YtNamespace {
@@ -148,3 +155,6 @@ export async function playlistVideos(key: string, list: string): Promise<Youtube
     .filter((i) => i.snippet.resourceId?.videoId && i.snippet.title !== 'Private video' && i.snippet.title !== 'Deleted video')
     .map((i) => toResult(i.snippet.resourceId?.videoId as string, i.snippet));
 }
+
+/** Lista "Mix" do YouTube a partir de um vídeo: o próprio YouTube escolhe as próximas. */
+export const radioList = (videoId: string) => `RD${videoId}`;

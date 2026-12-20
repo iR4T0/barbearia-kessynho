@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { loadYoutubeApi, parseYoutube, type YtPlayer } from '../lib/youtube';
+import { loadYoutubeApi, parseYoutube, radioList, type YtPlayer } from '../lib/youtube';
 import type { MusicState } from '../lib/types';
 
 export interface TvMusicHandle {
@@ -37,15 +37,72 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
   if (unlockedProp) unlocked.current = true;
   const ducked = useRef(false);
   const [failed, setFailed] = useState(false);
+  /** Título do que está tocando de verdade (no rádio, o YouTube escolhe). */
+  const [nowTitle, setNowTitle] = useState<string | null>(null);
+  /** O rádio desta música não abriu: toca só ela. */
+  const radioOff = useRef<string | null>(null);
+  const seenSkip = useRef<number | null>(null);
+  const seenBack = useRef<number | null>(null);
 
   const controlled = !!music && music.queue.length > 0;
   const current = controlled ? (music.queue[music.idx] ?? music.queue[0]) : null;
   const legacy = controlled ? null : parseYoutube(url);
+  // Rádio só na última da fila: as que o barbeiro pôs na fila tocam antes.
+  const radio = !!current?.radio && !!music && music.idx >= music.queue.length - 1;
+  /** Chave do que está carregado: vídeo + se é rádio. */
+  const keyOf = (id: string, r: boolean) => `${id}|${r && radioOff.current !== id ? 'radio' : 'one'}`;
   const mode = controlled ? 'fila' : legacy ? `link|${legacy.videoId ?? ''}|${legacy.listId ?? ''}` : '';
 
   // Valores atuais para os callbacks do player (que são criados uma vez só).
-  const live = useRef({ music, onEnded, controlled });
-  live.current = { music, onEnded, controlled };
+  const live = useRef({ music, onEnded, controlled, current, radio });
+  live.current = { music, onEnded, controlled, current, radio };
+
+  const readTitle = () => {
+    if (!live.current.radio) return setNowTitle(null);
+    try {
+      setNowTitle(player.current?.getVideoData?.()?.title || null);
+    } catch {
+      /* sem título */
+    }
+  };
+
+  /** Toca a música atual: no rádio, a lista "Mix" do YouTube a partir dela. */
+  const loadCurrent = (p: YtPlayer, id: string, r: boolean, play: boolean) => {
+    loadedId.current = keyOf(id, r);
+    setNowTitle(null);
+    if (r && radioOff.current !== id) {
+      const opts = { list: radioList(id), listType: 'playlist' as const, index: 0 };
+      safe(() => (play ? p.loadPlaylist(opts) : p.cuePlaylist(opts)));
+    } else {
+      safe(() => (play ? p.loadVideoById(id) : p.cueVideoById(id)));
+    }
+  };
+
+  /** No rádio, a música acabou ou deu erro: segue o Mix; se não houver mais, avisa o painel. */
+  const radioNext = (error: boolean) => {
+    const p = player.current;
+    const cur = live.current.current;
+    if (!p || !cur) return false;
+    let list: string[] | null = null;
+    let index = -1;
+    try {
+      list = p.getPlaylist();
+      index = p.getPlaylistIndex();
+    } catch {
+      list = null;
+    }
+    if (list && list.length > 1 && index >= 0 && index < list.length - 1) {
+      if (error) safe(() => p.nextVideo());
+      return true; // o próprio YouTube segue para a próxima
+    }
+    if (error && radioOff.current !== cur.id && (!list || list.length <= 1)) {
+      // O Mix não abriu: toca só a música escolhida.
+      radioOff.current = cur.id;
+      loadCurrent(p, cur.id, true, shouldPlay());
+      return true;
+    }
+    return false;
+  };
 
   const shouldPlay = () => unlocked.current && !ducked.current && (live.current.controlled ? !!live.current.music?.playing : true);
 
@@ -87,8 +144,15 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
         let videoId: string | undefined;
         if (live.current.controlled) {
           const m = live.current.music as MusicState;
-          videoId = (m.queue[m.idx] ?? m.queue[0])?.id;
-          loadedId.current = videoId ?? null;
+          const first = m.queue[m.idx] ?? m.queue[0];
+          videoId = first?.id;
+          if (first) {
+            loadedId.current = keyOf(first.id, !!first.radio && m.idx >= m.queue.length - 1);
+            if (first.radio && m.idx >= m.queue.length - 1 && radioOff.current !== first.id) {
+              playerVars.listType = 'playlist';
+              playerVars.list = radioList(first.id);
+            }
+          }
         } else if (legacy) {
           playerVars.loop = 1;
           if (legacy.listId) {
@@ -112,12 +176,23 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
               if (shouldPlay()) safe(() => player.current?.playVideo());
             },
             onStateChange: (e: { data: number }) => {
+              if (e.data === PLAYING) {
+                readTitle();
+                // O rádio seguiu para outra, mas agora há música na fila do barbeiro: vai para ela.
+                const vid = safeGet(() => player.current?.getVideoData?.()?.video_id);
+                const cur = live.current.current;
+                if (live.current.controlled && !live.current.radio && cur && vid && vid !== cur.id && live.current.music) {
+                  live.current.onEnded?.(live.current.music.version);
+                }
+              }
               if (e.data === ENDED && live.current.controlled && live.current.music) {
+                if (live.current.radio && radioNext(false)) return;
                 live.current.onEnded?.(live.current.music.version);
               }
             },
             onError: () => {
               if (live.current.controlled && live.current.music) {
+                if (live.current.radio && radioNext(true)) return;
                 // Vídeo que não deixa tocar fora do YouTube: pula para o próximo.
                 live.current.onEnded?.(live.current.music.version);
               } else {
@@ -142,9 +217,9 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
   useEffect(() => {
     if (!controlled || !current || !ready.current || !player.current) return;
     const p = player.current;
-    if (loadedId.current !== current.id) {
-      loadedId.current = current.id;
-      safe(() => (shouldPlay() ? p.loadVideoById(current.id) : p.cueVideoById(current.id)));
+    // Só recarrega se a música mudou (pôr outra na fila não reinicia a que está tocando).
+    if (loadedId.current?.split('|')[0] !== current.id) {
+      loadCurrent(p, current.id, radio, shouldPlay());
     } else if (shouldPlay()) {
       safe(() => p.playVideo()); // inclui recomeçar a mesma música quando a fila tem uma só
     } else if (!music?.playing) {
@@ -152,7 +227,34 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
     }
     safe(() => p.setVolume(music?.volume ?? 80));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [controlled, current?.id, current?.key, music?.playing, music?.volume, music?.version]);
+  }, [controlled, current?.id, current?.key, radio, music?.playing, music?.volume, music?.version]);
+
+  // Rádio: "Próxima" e "Anterior" do painel andam dentro do Mix do YouTube.
+  const skip = music?.skip_seq ?? 0;
+  const back = music?.back_seq ?? 0;
+  useEffect(() => {
+    const p = player.current;
+    const fresh = seenSkip.current === null;
+    const skipped = !fresh && skip > (seenSkip.current ?? 0);
+    const backed = !fresh && back > (seenBack.current ?? 0);
+    seenSkip.current = skip;
+    seenBack.current = back;
+    if (!p || !ready.current || !controlled || !radio) return;
+    if (skipped) {
+      let hasNext = false;
+      try {
+        const list = p.getPlaylist();
+        hasNext = !!list && p.getPlaylistIndex() < list.length - 1;
+      } catch {
+        hasNext = false;
+      }
+      if (hasNext) safe(() => p.nextVideo());
+      else live.current.onEnded?.(music?.version ?? 0);
+    } else if (backed) {
+      safe(() => p.previousVideo());
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [skip, back]);
 
   if (!mode) return null;
   return (
@@ -165,7 +267,7 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
       </div>
       {current ? (
         <p className="mt-[1vh] truncate text-[2.2vh] text-cream/70" data-testid="tv-music-title">
-          {music?.playing ? 'Tocando' : 'Pausada'}: <span className="text-cream">{current.title}</span>
+          {music?.playing ? 'Tocando' : 'Pausada'}: <span className="text-cream">{(radio && nowTitle) || current.title}</span>
         </p>
       ) : null}
     </div>
@@ -177,5 +279,13 @@ function safe(fn: () => void) {
     fn();
   } catch {
     /* player ainda carregando ou removido */
+  }
+}
+
+function safeGet<T>(fn: () => T): T | undefined {
+  try {
+    return fn();
+  } catch {
+    return undefined;
   }
 }

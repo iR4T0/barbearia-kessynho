@@ -358,13 +358,27 @@ try {
     await shot(admin, '36-admin-musica-busca');
     await admin.getByTestId('music-results').getByRole('button', { name: 'Tocar agora' }).first().click();
     await admin.getByTestId('music-current').getByText('Samba de Teste & Amigos').waitFor();
-    await admin.getByTestId('music-results').getByRole('button', { name: 'Pôr na fila' }).nth(1).click();
+    // Rádio: a TV abre o Mix do YouTube a partir da música escolhida
+    await admin.getByTestId('music-radio').waitFor();
     await TV.getByTestId('tv-music-title').getByText('Samba de Teste & Amigos').waitFor({ timeout: 15000 });
-    await ytWait(TV, () => window.__ytCalls?.includes('new:aaaaaaaaaa1') && window.__ytCalls.includes('play'), RT);
-    // Pular
+    await ytWait(TV, () => window.__ytCalls?.includes('new:aaaaaaaaaa1|RDaaaaaaaaaa1') && window.__ytCalls.includes('play'), RT);
+    await admin.getByTestId('music-results').getByRole('button', { name: 'Pôr na fila' }).nth(1).click();
+    await admin.getByTestId('music-radio').waitFor({ state: 'detached' });
+    // Pôr outra na fila não reinicia a que está tocando
+    await TV.waitForTimeout(1500);
+    if (await TV.evaluate(() => window.__ytCalls.some((c) => c.startsWith('load:aaaa') || c.startsWith('playlist:RDaaaa')))) throw new Error('reiniciou a música');
+    // Pular: a última da fila abre o rádio dela
     await admin.getByRole('button', { name: 'Próxima música' }).click();
     await TV.getByTestId('tv-music-title').getByText('Pagode de Teste').waitFor({ timeout: 15000 });
-    await ytWait(TV, () => window.__ytCalls.includes('load:bbbbbbbbbb2'), RT);
+    await ytWait(TV, () => window.__ytCalls.includes('playlist:RDbbbbbbbbbb2'), RT);
+    await admin.getByTestId('music-radio').waitFor();
+    // Próxima no rádio: o YouTube passa para a sugerida
+    await admin.getByRole('button', { name: 'Próxima música' }).click();
+    await ytWait(TV, () => window.__ytCalls.includes('nextVideo'), RT);
+    await TV.getByTestId('tv-music-title').getByText('Sugerida pelo YouTube 1').waitFor({ timeout: 15000 });
+    await admin.getByRole('button', { name: 'Música anterior' }).click();
+    await ytWait(TV, () => window.__ytCalls.includes('previousVideo'), RT);
+    await TV.getByTestId('tv-music-title').getByText('Pagode de Teste').waitFor({ timeout: 15000 });
     // Volume
     await admin.getByRole('button', { name: 'Diminuir volume' }).click();
     await admin.getByTestId('music-volume').getByText('70%').waitFor();
@@ -381,6 +395,9 @@ try {
     // A música acabou: TV passa para a próxima sozinha (fila volta ao início)
     await setTime('2027-01-30 08:10:00-03');
     await TV.evaluate(() => window.__ytEnd());
+    await TV.waitForTimeout(800);
+    if (!(await TV.getByTestId('tv-music-title').getByText('Pagode de Teste').count())) throw new Error('rádio parou antes do fim');
+    await TV.evaluate(() => window.__ytEnd(true));
     await TV.getByTestId('tv-music-title').getByText('Samba de Teste & Amigos').waitFor({ timeout: 15000 });
     await admin.getByTestId('music-current').getByText('Samba de Teste & Amigos').waitFor({ timeout: 15000 });
     // Colar link adiciona com o título certo

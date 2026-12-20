@@ -85,6 +85,8 @@ export function MusicCard({ shopId, slug, apiKey, onOpenSettings }: { shopId: st
 
   const queue = state?.queue ?? [];
   const current: MusicItem | null = queue[state?.idx ?? 0] ?? null;
+  // Última da fila com rádio: o YouTube escolhe as próximas, e os botões andam dentro do rádio.
+  const radio = !!current?.radio && (state?.idx ?? 0) >= queue.length - 1;
 
   return (
     <Card>
@@ -105,13 +107,17 @@ export function MusicCard({ shopId, slug, apiKey, onOpenSettings }: { shopId: st
             {current.channel ? <p className="truncate text-sm text-cream/60">{current.channel}</p> : null}
           </div>
         </div>
-      ) : (
-        <p className="mt-1 text-sm text-cream/60">Pesquise uma música ou cole o link do YouTube. Ela toca na tela da TV.</p>
-      )}
+      ) : null}
+      {current && radio ? (
+        <p className="mt-2 text-sm text-cream/60" data-testid="music-radio">
+          Depois dela, o YouTube escolhe as próximas parecidas.
+        </p>
+      ) : null}
+      {!current ? <p className="mt-1 text-sm text-cream/60">Pesquise uma música ou cole o link do YouTube. Ela toca e o YouTube segue com as parecidas.</p> : null}
 
       {current ? (
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Button variant="dark" size="sm" disabled={!!busy} onClick={() => void send('prev', 'prev')} aria-label="Música anterior">
+          <Button variant="dark" size="sm" disabled={!!busy} onClick={() => void send('prev', radio ? 'back' : 'prev')} aria-label="Música anterior">
             Anterior
           </Button>
           {state?.playing ? (
@@ -123,7 +129,7 @@ export function MusicCard({ shopId, slug, apiKey, onOpenSettings }: { shopId: st
               Tocar
             </Button>
           )}
-          <Button variant="dark" size="sm" disabled={!!busy} onClick={() => void send('next', 'next')} aria-label="Próxima música">
+          <Button variant="dark" size="sm" disabled={!!busy} onClick={() => void send('next', radio ? 'skip' : 'next')} aria-label="Próxima música">
             Próxima
           </Button>
           <div className="ml-auto flex items-center gap-1" aria-label="Volume da TV">
