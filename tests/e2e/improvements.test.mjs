@@ -419,13 +419,14 @@ try {
     await admin.getByRole('button', { name: 'Diminuir volume' }).click();
     await admin.getByTestId('music-volume').getByText('70%').waitFor();
     await ytWait(TV, () => window.__ytCalls.includes('vol:70'), { timeout: 15000 });
-    // Pausa na chamada e volta depois
+    // Na chamada a música abaixa (não para) e depois volta ao volume de antes
     await TV.evaluate(() => { window.__ytCalls.length = 0; });
     await admin.getByRole('button', { name: 'Chamar próximo' }).click();
     await TV.getByTestId('tv-call').waitFor({ timeout: 15000 });
-    await ytWait(TV, () => window.__ytCalls.includes('pause'), RT);
+    await ytWait(TV, () => window.__ytCalls.includes('vol:8'), RT);
+    if (await TV.evaluate(() => window.__ytCalls.includes('pause'))) throw new Error('parou a música na chamada');
     await TV.getByTestId('tv-call').waitFor({ state: 'detached', timeout: 12000 });
-    await ytWait(TV, () => window.__ytCalls.lastIndexOf('play') > window.__ytCalls.indexOf('pause'), RT);
+    await ytWait(TV, () => window.__ytCalls.lastIndexOf('vol:70') > window.__ytCalls.indexOf('vol:8'), RT);
     await TV.waitForTimeout(300);
     await shot(TV, '37-tv-musica-tocando');
     // A música acabou: TV passa para a próxima sozinha (fila volta ao início)
@@ -598,6 +599,27 @@ try {
     await TV.getByTestId('tv-music-skip').focus();
     await TV.keyboard.press('Enter');
     await ytWait(TV, () => window.__ytCalls.some((c) => c === 'nextVideo' || c.startsWith('load') || c.startsWith('playlist') || c.startsWith('cue')), RT);
+    // Volume no vídeo
+    const vol0 = Number((await TV.getByTestId('tv-vol').innerText()).replace(/\D/g, ''));
+    await TV.getByTestId('tv-vol-down').focus();
+    await TV.keyboard.press('Enter');
+    await TV.getByTestId('tv-vol').getByText(`${vol0 - 10}%`).waitFor({ timeout: 15000 });
+    // Tecla de mídia do controle (play/pause) pausa a música
+    await TV.locator('body').focus().catch(() => undefined);
+    await TV.keyboard.press('MediaPlayPause');
+    await TV.getByTestId('tv-music-title').getByText('Pausada', { exact: false }).waitFor({ timeout: 15000 });
+    // "Não veio" (tecla amarela): quem foi chamado perde a vez e a TV chama o próximo
+    const antesNv = (await TV.getByTestId('tv-current').innerText()).trim();
+    await setTime('2027-01-30 08:25:00-03');
+    await TV.getByTestId('tv-no-show').focus();
+    await TV.keyboard.press('Enter');
+    await TV.waitForFunction((a) => (document.querySelector('[data-testid="tv-current"]')?.textContent ?? '').trim() !== a, antesNv, RT);
+    await TV.getByTestId('tv-call').waitFor({ state: 'detached', timeout: 12000 }).catch(() => undefined);
+    // Tecla vermelha = Chamar próximo
+    const antes2 = (await TV.getByTestId('tv-current').innerText()).trim();
+    await setTime('2027-01-30 08:30:00-03');
+    await TV.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ColorF0Red', keyCode: 403 })));
+    await TV.waitForFunction((a) => (document.querySelector('[data-testid="tv-current"]')?.textContent ?? '').trim() !== a, antes2, RT);
   });
 
   await step('Painel no celular (360 px): nada vaza para o lado, atalhos arrumados e código da TV à vista', async () => {

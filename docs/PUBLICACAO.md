@@ -34,6 +34,7 @@ No painel do projeto → **SQL Editor** → **New query**. Cole e execute, **nes
 16. `supabase/migrations/0016_tv_radio.sql`: rádio do YouTube na TV (o YouTube sugere as próximas)
 17. `supabase/migrations/0017_tv_remote.sql`: controle remoto da TV (código da TV, pesquisar música e chamar senha pelo controle) e nome de quem foi chamado na TV
 18. `supabase/migrations/0018_wait_calibration.sql`: tempo de espera calibrado (conta da chamada até finalizar, mediana dos últimos 12 cortes, desconta quem já está na cadeira)
+19. `supabase/migrations/0019_tv_no_show.sql`: "Não veio" pelo controle da TV; "Chamar próximo" sem ninguém esperando só finaliza quem estava na cadeira
 
 Cada um deve terminar com **Success. No rows returned**. Se algum der erro, **pare** e não execute os seguintes.
 

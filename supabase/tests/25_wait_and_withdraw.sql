@@ -358,4 +358,19 @@ select t.ok('controle: chamar de novo', :'c2' is not null);
 select t.raises('controle sem codigo nao chama', $$select public.tv_remote('barbearia-a', '', 'call_next')$$, 'INVALID_TV_CODE');
 select t.ok('fila publica nao mostra nome de quem aguarda', not (public.get_public_queue('barbearia-a')::text ~ 'Balcao Barba'));
 
+\echo '--- Nao veio e fim da fila pelo controle (0019) ---'
+:as_root
+select id as nsid from public.tickets where barbershop_id = :'shop_a' and status = 'called' order by called_at desc limit 1 \gset
+:as_anon
+select public.tv_remote('barbearia-a', :'tvcode', 'no_show') as r \gset
+:as_root
+select t.eq('nao veio: perde a vez', (select status::text from public.tickets where id = :'nsid'::uuid), 'skipped');
+:as_anon
+select t.ok('nao veio: chama o proximo', (:'r'::jsonb)->'queue'->>'current_number' is not null);
+select format('do $d$ begin while (public.get_public_queue(%L)->''queue''->>''waiting_count'')::int > 0 loop perform public.tv_remote(%L, %L, ''call_next''); end loop; end $d$', 'barbearia-a', 'barbearia-a', :'tvcode') \gexec
+select public.tv_remote('barbearia-a', :'tvcode', 'call_next') as r \gset
+select t.ok('ninguem esperando: so finaliza quem estava na cadeira', (:'r'::jsonb)->'queue'->>'current_number' is null);
+select t.raises('nao veio sem ninguem chamado', format($$select public.tv_remote('barbearia-a', %L, 'no_show')$$, :'tvcode'), 'NO_CURRENT_TICKET');
+select t.raises('chamar proximo com tudo vazio continua avisando', format($$select public.tv_remote('barbearia-a', %L, 'call_next')$$, :'tvcode'), 'NO_WAITING_TICKETS');
+
 \echo 'MELHORIAS: TODOS OS TESTES PASSARAM'

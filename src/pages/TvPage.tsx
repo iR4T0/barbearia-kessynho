@@ -148,6 +148,14 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
     return () => window.clearTimeout(t);
   }, [soundOn]);
 
+  // Atalhos do controle: teclas coloridas e de mídia (a função fica em keysRef, atualizada a cada tela).
+  const keysRef = useRef<((e: KeyboardEvent) => void) | null>(null);
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => keysRef.current?.(e);
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, []);
+
   // Setas do controle andam entre os botões do topo (Pesquisar música, Som da chamada).
   useEffect(() => {
     if (!soundOn || searchOpen) return;
@@ -266,7 +274,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
   }
 
   /** Chamar pelo controle: usa o código da TV (o mesmo da pesquisa de música). */
-  async function remoteCall(action: 'call_next' | 'recall' | 'skip' | 'back' | 'next' | 'prev' | 'pause' | 'resume') {
+  async function remoteCall(action: 'call_next' | 'recall' | 'no_show' | 'skip' | 'back' | 'next' | 'prev' | 'pause' | 'resume' | 'volume', payload?: Record<string, unknown>) {
     if (remoteBusy) return;
     const code = readCode();
     if (!code) {
@@ -276,7 +284,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
     setRemoteBusy(true);
     setRemoteMsg(null);
     try {
-      await tvRemote(slug, code, action);
+      await tvRemote(slug, code, action, payload);
       void refresh();
     } catch (err) {
       const msg = friendlyMessage(err);
@@ -329,6 +337,24 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
   const q = data.queue;
   const musicState = data.tv?.music ?? null;
   const musicRadio = !!musicState && musicState.queue.length > 0 && musicState.idx >= musicState.queue.length - 1 && !!musicState.queue[musicState.idx]?.radio;
+  keysRef.current = (e: KeyboardEvent) => {
+    if (!soundOn || searchOpen) return;
+    const k = e.key;
+    const c = e.keyCode;
+    const hasSongs = !!musicState && musicState.queue.length > 0;
+    let act: (() => void) | null = null;
+    if (k === 'ColorF0Red' || c === 403) act = () => void remoteCall('call_next');
+    else if (k === 'ColorF1Green' || c === 404) act = (q?.current_number != null) ? () => void remoteCall('recall') : null;
+    else if (k === 'ColorF2Yellow' || c === 405) act = (q?.current_number != null) ? () => void remoteCall('no_show') : null;
+    else if (k === 'ColorF3Blue' || c === 406) act = () => setSearchOpen(true);
+    else if (hasSongs && (k === 'MediaPlayPause' || k === 'MediaPlay' || k === 'MediaPause' || c === 179 || c === 415 || c === 19))
+      act = () => void remoteCall(k === 'MediaPlay' || c === 415 ? 'resume' : k === 'MediaPause' || c === 19 ? 'pause' : musicState!.playing ? 'pause' : 'resume');
+    else if (hasSongs && (k === 'MediaTrackNext' || k === 'MediaFastForward' || c === 176 || c === 417)) act = () => void remoteCall(musicRadio ? 'skip' : 'next');
+    else if (hasSongs && (k === 'MediaTrackPrevious' || k === 'MediaRewind' || c === 177 || c === 412)) act = () => void remoteCall(musicRadio ? 'back' : 'prev');
+    if (!act) return;
+    e.preventDefault();
+    act();
+  };
   const hasMusic = (musicState && musicState.queue.length > 0) || data.tv?.youtube ? true : false;
   // A tela do vídeo aparece sempre: sem música escolhida, mostra como colocar uma.
   const music = true;
@@ -383,6 +409,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
                 onClick={() => void remoteCall('call_next')}
                 className="bg-white text-ink rounded-full px-[1.4vw] py-[calc(var(--u)*0.8)] text-[length:calc(var(--u)*2.2)] font-semibold outline-none focus:ring-[length:calc(var(--u)*0.5)] focus:ring-white focus:ring-offset-[length:calc(var(--u)*0.3)] focus:ring-offset-ink disabled:opacity-60"
               >
+                <KeyDot color="#d62839" />
                 Chamar próximo
               </button>
               {hasCurrent ? (
@@ -394,7 +421,21 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
                   onClick={() => void remoteCall('recall')}
                   className="bg-white/[0.1] text-cream rounded-full px-[1.4vw] py-[calc(var(--u)*0.8)] text-[length:calc(var(--u)*2.2)] font-semibold outline-none focus:ring-[length:calc(var(--u)*0.5)] focus:ring-white focus:ring-offset-[length:calc(var(--u)*0.3)] focus:ring-offset-ink disabled:opacity-60"
                 >
+                  <KeyDot color="#2fa84f" />
                   Chamar de novo
+                </button>
+              ) : null}
+              {hasCurrent ? (
+                <button
+                  type="button"
+                  data-tv-btn
+                  data-testid="tv-no-show"
+                  aria-disabled={remoteBusy}
+                  onClick={() => void remoteCall('no_show')}
+                  className="bg-white/[0.1] text-cream rounded-full px-[1.4vw] py-[calc(var(--u)*0.8)] text-[length:calc(var(--u)*2.2)] font-semibold outline-none focus:ring-[length:calc(var(--u)*0.5)] focus:ring-white focus:ring-offset-[length:calc(var(--u)*0.3)] focus:ring-offset-ink disabled:opacity-60"
+                >
+                  <KeyDot color="#e6c229" />
+                  Não veio
                 </button>
               ) : null}
             </>
@@ -407,6 +448,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
               onClick={() => setSearchOpen(true)}
               className="flex items-center gap-[0.6vw] rounded-full bg-gold-500 px-[1.4vw] py-[calc(var(--u)*0.8)] text-[length:calc(var(--u)*2.2)] font-semibold text-white outline-none focus:ring-[length:calc(var(--u)*0.5)] focus:ring-white focus:ring-offset-[length:calc(var(--u)*0.3)] focus:ring-offset-ink"
             >
+              <KeyDot color="#2f6fd6" />
               Pesquisar música
             </button>
           ) : null}
@@ -454,6 +496,15 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
                 <button type="button" data-tv-btn data-testid="tv-music-skip" aria-label="Pular música" aria-disabled={remoteBusy} onClick={() => void remoteCall(musicRadio ? 'skip' : 'next')} className={`${musicBtn} size-[calc(var(--u)*11)]`}>
                   <svg viewBox="0 0 24 24" className="size-1/2" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z" /></svg>
                 </button>
+                <div className="absolute bottom-[calc(var(--u)*2.5)] right-[2vw] flex items-center gap-[0.8vw]">
+                  <button type="button" data-tv-btn data-testid="tv-vol-down" aria-label="Diminuir volume" aria-disabled={remoteBusy} onClick={() => void remoteCall('volume', { value: Math.max(0, musicState.volume - 10) })} className={`${musicBtn} size-[calc(var(--u)*7)] text-[length:calc(var(--u)*4)] font-bold`}>
+                    −
+                  </button>
+                  <span className="min-w-[calc(var(--u)*7)] text-center text-[length:calc(var(--u)*2.4)] font-semibold tabular-nums text-white" data-testid="tv-vol">{musicState.volume}%</span>
+                  <button type="button" data-tv-btn data-testid="tv-vol-up" aria-label="Aumentar volume" aria-disabled={remoteBusy} onClick={() => void remoteCall('volume', { value: Math.min(100, musicState.volume + 10) })} className={`${musicBtn} size-[calc(var(--u)*7)] text-[length:calc(var(--u)*4)] font-bold`}>
+                    +
+                  </button>
+                </div>
               </div>
             ) : null
               }
@@ -678,6 +729,11 @@ function QrBlock({ url, short, wait, taking, compact = false }: { url: string; s
       </div>
     </div>
   );
+}
+
+/** Bolinha da cor da tecla do controle que faz a mesma coisa (vermelho, verde, amarelo, azul). */
+function KeyDot({ color }: { color: string }) {
+  return <span aria-hidden="true" className="mr-[0.5vw] inline-block size-[calc(var(--u)*1.3)] rounded-full align-middle" style={{ background: color }} />;
 }
 
 const musicBtn =

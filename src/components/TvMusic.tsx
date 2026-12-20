@@ -36,7 +36,6 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
   const player = useRef<YtPlayer | null>(null);
   const ready = useRef(false);
   const loadedId = useRef<string | null>(null);
-  const wasPlaying = useRef(false);
   const unlocked = useRef(unlockedProp);
   if (unlockedProp) unlocked.current = true;
   const ducked = useRef(false);
@@ -146,23 +145,22 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
     return false;
   };
 
-  const shouldPlay = () => unlocked.current && !ducked.current && (live.current.controlled ? !!live.current.music?.playing : true);
+  const shouldPlay = () => unlocked.current && (live.current.controlled ? !!live.current.music?.playing : true);
+  /** Volume certo agora: na chamada a música fica baixinha, para a voz e o toque aparecerem. */
+  const volNow = () => {
+    const v = live.current.controlled ? (live.current.music?.volume ?? 80) : 80;
+    return ducked.current ? Math.max(3, Math.round(v * 0.12)) : v;
+  };
 
   useImperativeHandle(ref, () => ({
+    // Chamada: abaixa a música (não para), e depois volta ao volume de antes.
     duck() {
       ducked.current = true;
-      try {
-        wasPlaying.current = player.current?.getPlayerState() === PLAYING;
-        player.current?.pauseVideo();
-      } catch {
-        wasPlaying.current = false;
-      }
+      safe(() => player.current?.setVolume(volNow()));
     },
     resume() {
       ducked.current = false;
-      const again = live.current.controlled ? !!live.current.music?.playing : wasPlaying.current;
-      wasPlaying.current = false;
-      if (again) safe(() => player.current?.playVideo());
+      safe(() => player.current?.setVolume(volNow()));
     },
     start() {
       unlocked.current = true;
@@ -215,7 +213,7 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
             onReady: () => {
               ready.current = true;
               const m = live.current.music;
-              if (live.current.controlled && m) safe(() => player.current?.setVolume(m.volume));
+              if (live.current.controlled && m) safe(() => player.current?.setVolume(volNow()));
               if (shouldPlay()) safe(() => player.current?.playVideo());
             },
             onStateChange: (e: { data: number }) => {
@@ -288,7 +286,7 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
     } else if (!music?.playing) {
       safe(() => p.pauseVideo());
     }
-    safe(() => p.setVolume(music?.volume ?? 80));
+    safe(() => p.setVolume(volNow()));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [controlled, current?.id, current?.key, radio, music?.playing, music?.volume, music?.version]);
 
