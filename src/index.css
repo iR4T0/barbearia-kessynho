@@ -111,6 +111,7 @@ html { scroll-behavior: smooth; }
 }
 html.tv-mode, html.tv-mode body { overflow: hidden; height: 100%; }
 .tv-hide-cursor, .tv-hide-cursor * { cursor: none !important; }
+html.tv-hide-cursor iframe { pointer-events: none; }
 @keyframes tv-call-in {
   from { opacity: 0; transform: scale(1.04); }
   to { opacity: 1; transform: none; }

@@ -282,6 +282,8 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
           <p className="absolute inset-0 grid place-items-center px-[1vw] text-center text-[length:calc(var(--u)*2)] text-cream/50">Não foi possível tocar a música.</p>
         ) : null}
         <div ref={box} className={`absolute inset-0 ${failed ? 'hidden' : ''}`} />
+        {/* Capa transparente: o vídeo não recebe o mouse, então a setinha some também em cima dele. */}
+        <div className="absolute inset-0" aria-hidden="true" data-testid="tv-music-cover" />
       </div>
       {current ? (
         <p className={`mt-[calc(var(--u)*1)] truncate text-cream/70 ${big ? 'text-[length:calc(var(--u)*2.8)]' : 'text-[length:calc(var(--u)*2.2)]'}`} data-testid="tv-music-title">

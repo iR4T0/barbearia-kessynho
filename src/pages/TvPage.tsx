@@ -45,7 +45,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
   const [soundOn, setSoundOn] = useState(false);
   const [calling, setCalling] = useState<number | null>(null);
   const [now, setNow] = useState(() => new Date());
-  const [idle, setIdle] = useState(false);
+  const [idle, setIdle] = useState(true);
   const [searchOpen, setSearchOpen] = useState(false);
   const [remoteBusy, setRemoteBusy] = useState(false);
   const [remoteMsg, setRemoteMsg] = useState<string | null>(null);
@@ -85,20 +85,43 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
     if (data && data.found) document.title = `TV • ${data.shop.name}`;
   }, [data]);
 
-  // Esconde o cursor do mouse quando parado (TV Box com mouse, notebook no HDMI).
+  // Esconde a setinha do mouse: começa escondida, some com qualquer tecla do controle
+  // e 3 s depois de parar. Tremidinha do controle de apontar (< 12 px) não conta.
   useEffect(() => {
-    let t = window.setTimeout(() => setIdle(true), 3000);
-    const onMove = () => {
+    const root = document.documentElement;
+    let t = 0;
+    let acc = 0;
+    let lastX = -1;
+    let lastY = -1;
+    const hide = () => {
+      window.clearTimeout(t);
+      acc = 0;
+      setIdle(true);
+    };
+    const onMove = (e: MouseEvent) => {
+      if (lastX >= 0) acc += Math.abs(e.clientX - lastX) + Math.abs(e.clientY - lastY);
+      lastX = e.clientX;
+      lastY = e.clientY;
+      if (acc < 12) return;
+      acc = 0;
       setIdle(false);
       window.clearTimeout(t);
-      t = window.setTimeout(() => setIdle(true), 3000);
+      t = window.setTimeout(hide, 3000);
     };
+    hide();
     window.addEventListener('mousemove', onMove);
+    window.addEventListener('keydown', hide);
     return () => {
       window.clearTimeout(t);
       window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('keydown', hide);
+      root.classList.remove('tv-hide-cursor');
     };
   }, []);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('tv-hide-cursor', idle);
+  }, [idle]);
 
   // Qualquer tecla do controle (OK, setas) ou toque libera o som e a tela cheia.
   useEffect(() => {
