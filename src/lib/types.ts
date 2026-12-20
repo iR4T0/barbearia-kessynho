@@ -60,6 +60,8 @@ export interface PublicQueue {
     issued_count: number;
     done_count: number;
     next_numbers: number[];
+    /** Primeiro nome das próximas (TV), por número. */
+    next_names?: Record<string, string>;
     /** Minutos estimados para quem pegar senha agora (null se a fila não está aberta/pausada). */
     estimated_wait_minutes?: number | null;
     avg_service_minutes?: number;

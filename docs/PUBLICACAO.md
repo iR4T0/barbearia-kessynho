@@ -35,6 +35,7 @@ No painel do projeto → **SQL Editor** → **New query**. Cole e execute, **nes
 17. `supabase/migrations/0017_tv_remote.sql`: controle remoto da TV (código da TV, pesquisar música e chamar senha pelo controle) e nome de quem foi chamado na TV
 18. `supabase/migrations/0018_wait_calibration.sql`: tempo de espera calibrado (conta da chamada até finalizar, mediana dos últimos 12 cortes, desconta quem já está na cadeira)
 19. `supabase/migrations/0019_tv_no_show.sql`: "Não veio" pelo controle da TV; "Chamar próximo" sem ninguém esperando só finaliza quem estava na cadeira
+20. `supabase/migrations/0020_admin_advance.sql`: painel com um botão só ("Chamar próximo" finaliza quem está na cadeira; "Não veio") e primeiro nome das próximas na TV
 
 Cada um deve terminar com **Success. No rows returned**. Se algum der erro, **pare** e não execute os seguintes.
 

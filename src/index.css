@@ -147,3 +147,7 @@ html.tv-hide-cursor iframe { pointer-events: none; }
 /* Botões no próprio vídeo da TV: aparecem quando o controle chega neles, como no YouTube. */
 .tv-video-controls { opacity: 0; transition: opacity .2s; }
 .tv-video-controls:focus-within { opacity: 1; }
+
+/* Botão escolhido com o controle: bem destacado, igual nos apps de TV. */
+.tv-screen [data-tv-btn] { transition: transform .12s ease, box-shadow .12s ease; }
+.tv-screen [data-tv-btn]:focus { transform: scale(1.08); box-shadow: 0 0 0 .5vh #fff, 0 1vh 3vh rgba(0,0,0,.5); outline: none; }

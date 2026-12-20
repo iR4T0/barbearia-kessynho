@@ -21,18 +21,16 @@ import {
   adminSetNotice as setNoticeApi,
   getPublicQueue,
   adminAddWalkin,
-  adminCallNext,
+  adminAdvance,
   adminCancelTicket,
   adminCloseQueue,
   adminDashboard,
-  adminFinishService,
   adminMe,
   adminOpenQueue,
   adminPauseQueue,
   adminRestoreTicket,
   adminResumeQueue,
   adminSkipTicket,
-  adminStartService,
 } from '../lib/api';
 import { friendlyMessage } from '../lib/errors';
 import { formatQueueDate, formatStoredPhone, formatTicketNumber, whatsappLink } from '../lib/format';
@@ -167,7 +165,8 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
   const tickets = [...data.tickets].sort((a, b) => (a.pos ?? a.number) - (b.pos ?? b.number));
   const nextWaiting = tickets.find((t) => t.status === 'waiting') ?? null;
   const isBusy = busy !== null;
-  const canCall = status === 'open' && !current && nextWaiting !== null;
+  // Um botão só, igual à TV: chamar o próximo já finaliza quem está na cadeira.
+  const canCall = (status === 'open' && nextWaiting !== null) || (!!current && (status === 'open' || status === 'paused'));
 
   const callHint = !q
     ? 'Abra a fila para começar.'
@@ -176,7 +175,9 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
       : status === 'closed'
         ? 'Expediente encerrado.'
         : current
-          ? 'Finalize ou cancele o atendimento atual para chamar o próximo.'
+          ? nextWaiting
+            ? `Finaliza a ${formatTicketNumber(current.number)} e chama a ${formatTicketNumber(nextWaiting.number)} — ${nextWaiting.name}`
+            : 'Ninguém esperando: só finaliza o atendimento.'
           : nextWaiting
             ? `Próxima: ${formatTicketNumber(nextWaiting.number)} — ${nextWaiting.name}`
             : 'Ninguém aguardando.';
@@ -262,6 +263,7 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
                     <p className="truncate text-lg font-semibold">{current.name}</p>
                     {current.service ? <p className="text-sm font-semibold text-cream/80">{current.service}</p> : null}
                     <StatusBadge status={current.status} />
+                    {current.recalls ? <p className="text-xs text-cream/55">chamada {current.recalls + 1}ª vez</p> : null}
                     {current.phone ? (
                       <p className="mt-1 text-sm">
                         <a
@@ -276,35 +278,38 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
                     ) : null}
                   </div>
                 </div>
-                <div className="grid gap-2">
+                <div className={`grid gap-2 ${current.status === 'called' ? 'grid-cols-3' : 'grid-cols-1'}`}>
                   {current.status === 'called' ? (
                     <Button
                       variant="dark"
-                      full
                       disabled={isBusy}
                       loading={busy === 'recall'}
                       onClick={() => void run('recall', () => adminRecallTicket(current.id), `Senha ${formatTicketNumber(current.number)} chamada de novo.`)}
                     >
-                      Chamar de novo{current.recalls ? ` (${current.recalls + 1}ª vez)` : ''}
+                      Chamar de novo
                     </Button>
                   ) : null}
                   {current.status === 'called' ? (
-                    <Button size="lg" full disabled={isBusy} loading={busy === 'start'} onClick={() => void run('start', () => adminStartService(current.id), `Atendimento da senha ${formatTicketNumber(current.number)} iniciado.`)}>
-                      Iniciar atendimento
+                    <Button
+                      variant="outline"
+                      disabled={isBusy}
+                      loading={busy === 'no-show'}
+                      onClick={() =>
+                        void run('no-show', async () => {
+                          const t = await adminAdvance(shop.id, 'no_show');
+                          toast.show(
+                            t ? `Senha ${formatTicketNumber(current.number)} perdeu a vez. Chamando ${formatTicketNumber(t.number)} — ${t.name}` : `Senha ${formatTicketNumber(current.number)} perdeu a vez.`,
+                            'success',
+                          );
+                        })
+                      }
+                    >
+                      Não veio
                     </Button>
-                  ) : (
-                    <Button size="lg" full disabled={isBusy} loading={busy === 'finish'} onClick={() => void run('finish', () => adminFinishService(current.id), `Senha ${formatTicketNumber(current.number)} finalizada.`)}>
-                      Finalizar atendimento
-                    </Button>
-                  )}
-                  <div className="grid grid-cols-2 gap-2">
-                    <Button variant="outline" disabled={isBusy || current.status !== 'called'} loading={busy === 'skip'} onClick={() => void run('skip', () => adminSkipTicket(current.id), `Senha ${formatTicketNumber(current.number)} pulada.`)}>
-                      Pular senha
-                    </Button>
-                    <Button variant="danger" disabled={isBusy} onClick={() => setCancelTarget(current)}>
-                      Cancelar senha
-                    </Button>
-                  </div>
+                  ) : null}
+                  <Button variant="danger" disabled={isBusy} onClick={() => setCancelTarget(current)}>
+                    Cancelar
+                  </Button>
                 </div>
               </div>
             ) : (
@@ -319,14 +324,14 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
                 loading={busy === 'call'}
                 onClick={() =>
                   void run('call', async () => {
-                    const t = await adminCallNext(shop.id);
-                    toast.show(`Chamando a senha ${formatTicketNumber(t.number)} — ${t.name}`, 'success');
+                    const t = await adminAdvance(shop.id, 'next');
+                    toast.show(t ? `Chamando a senha ${formatTicketNumber(t.number)} — ${t.name}` : 'Atendimento finalizado.', 'success');
                   })
                 }
               >
-                Chamar próximo
+                {current && !(status === 'open' && nextWaiting) ? 'Finalizar atendimento' : 'Chamar próximo'}
               </Button>
-              {current ? null : <p className="text-center text-sm text-cream/60" data-testid="call-hint">{callHint}</p>}
+              <p className="text-center text-sm text-cream/60" data-testid="call-hint">{callHint}</p>
             </div>
           </Card>
 

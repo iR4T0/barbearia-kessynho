@@ -196,7 +196,9 @@ try {
     eq(await TV.getByTestId('tv-next').locator('li').count(), 2, 'duas próximas');
     await TV.getByTestId('tv-next').locator('li').first().getByText('A seguir').waitFor();
     if (!/3\s+pessoas aguardando/.test(t)) throw new Error('falta "3 pessoas aguardando"');
-    if (/Ana|Bruno|Caio/.test(t)) throw new Error('TV não pode mostrar nomes');
+    // Só o primeiro nome das próximas (pedido da barbearia); sobrenome e a terceira não aparecem
+    eq(await TV.getByTestId('tv-next').getByTestId('tv-next-name').first().innerText(), 'Ana', 'primeiro nome na TV');
+    if (/Caio|Desistente/.test(t)) throw new Error('mostra sobrenome ou nome além das próximas');
   });
 
   await step('Cliente A desiste pelo link (com confirmação); B e C andam na fila', async () => {
@@ -245,27 +247,28 @@ try {
   });
 
   await step('Dois atendimentos de 20 min ensinam a estimativa: nova senha com 1 à frente vê cerca de 20 min', async () => {
-    await admin.getByRole('button', { name: 'Iniciar atendimento' }).click();
-    await admin.getByRole('button', { name: 'Finalizar atendimento' }).waitFor();
+    // TV mostra o primeiro nome das próximas
+    await TV.getByTestId('tv-next').getByTestId('tv-next-name').first().waitFor(RT);
+    // 002 chamada às 09:00; às 09:20 "Chamar próximo" finaliza a 002 e chama a 003 (um botão só)
     await setTime('2027-01-23 09:20:00-03');
-    await admin.getByRole('button', { name: 'Finalizar atendimento' }).click();
-    await admin.getByTestId('no-current').waitFor(RT);
-    // A TV acompanha em tempo real: atendimento finalizado sai da tela
-    await TV.waitForFunction(() => document.querySelector('[data-testid="tv-current"]')?.textContent?.trim() !== '002', null, RT);
-    // segundo atendimento de 20 min (a média só é usada com 2+ atendimentos)
-    await takeTicket(B, 'Bruno Volta'); // 004 (B já foi atendido e pega outra)
     await admin.getByRole('button', { name: 'Chamar próximo' }).click();
     await TV.getByTestId('tv-current').getByText('003').waitFor(RT);
-    await admin.getByRole('button', { name: 'Iniciar atendimento' }).click();
     await TV.getByTestId('tv-call').waitFor({ state: 'detached', timeout: 12000 });
-    eq((await TV.getByTestId('tv-current').innerText()).trim(), '003', 'em atendimento continua na TV');
-    await admin.getByRole('button', { name: 'Finalizar atendimento' }).waitFor();
+    eq((await TV.getByTestId('tv-current').innerText()).trim(), '003', 'chamado continua na TV');
+    // segundo atendimento de 20 min (a média só é usada com 2+ atendimentos)
+    await takeTicket(B, 'Bruno Volta'); // 004 (B já foi atendido e pega outra)
     await setTime('2027-01-23 09:40:00-03');
+    // Com ninguém mais antes da 004... chamar finaliza a 003 e chama a 004; aguardando fica vazio
+    await admin.getByRole('button', { name: 'Chamar próximo' }).click();
+    await TV.getByTestId('tv-current').getByText('004').waitFor(RT);
+    await TV.getByTestId('tv-call').waitFor({ state: 'detached', timeout: 12000 });
+    // Ninguém esperando: o botão só finaliza
     await admin.getByRole('button', { name: 'Finalizar atendimento' }).click();
     await admin.getByTestId('no-current').waitFor(RT);
-    // 002 e 003 atendidos em 20 min cada; aguardando: 004. Nova senha 005 tem 1 à frente.
+    await takeTicket(B, 'Bruno Terceira'); // 005 aguardando
+    // 002 e 003 atendidos em 20 min cada (a 004 em 0 min não conta); aguardando: 005. Nova senha 006 tem 1 à frente.
     const p = await newPage(mobile);
-    await takeTicket(p, 'Dora'); // 005, 1 à frente (004)
+    await takeTicket(p, 'Dora'); // 006, 1 à frente (005)
     eq((await p.getByTestId('wait-estimate').innerText()).trim(), 'Espera estimada: cerca de 20 min', 'estimativa aprendida');
     await p.context().close();
   });
@@ -524,7 +527,7 @@ try {
     await admin.getByRole('button', { name: /Chamar de novo/ }).click();
     await admin.getByText('chamada de novo.', { exact: false }).first().waitFor();
     await TV.getByTestId('tv-call').getByText('300').waitFor({ timeout: 15000 });
-    await admin.getByRole('button', { name: /Chamar de novo \(2ª vez\)/ }).waitFor();
+    await admin.getByTestId('current-card').getByText('chamada 2ª vez').waitFor();
   });
 
   await step('Pesquisar música pela TV com o controle: código do painel, setas e OK', async () => {
@@ -567,6 +570,14 @@ try {
     await TV.keyboard.press('ArrowDown');
     await TV.keyboard.press('Escape');
     await box.waitFor({ state: 'detached' });
+    // Setas pulam direto de botão em botão: direita anda no topo, para baixo vai para os botões do vídeo
+    await TV.getByTestId('tv-call-next').focus();
+    await TV.keyboard.press('ArrowRight');
+    eq(await TV.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'tv-recall', 'direita: próximo botão do topo');
+    await TV.keyboard.press('ArrowDown');
+    eq(await TV.evaluate(() => (document.activeElement?.getAttribute('data-testid') ?? '').startsWith('tv-music-')), true, 'para baixo: botões do vídeo');
+    await TV.keyboard.press('ArrowUp');
+    eq(await TV.evaluate(() => document.activeElement?.closest('header') !== null), true, 'para cima: volta ao topo');
     // Chamar a senha pelo controle: quem estava na cadeira termina e o próximo é chamado
     await TV.getByTestId('tv-call').waitFor({ state: 'detached', timeout: 12000 });
     const antes = (await TV.getByTestId('tv-current').innerText()).trim();

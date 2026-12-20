@@ -90,6 +90,9 @@ export const adminSaveServices = (shopId: string, items: { id?: string; name: st
   rpc<Service[]>('admin_save_services', { p_shop: shopId, p_items: items });
 
 export const adminCallNext = (shopId: string) => rpc<AdminTicket>('admin_call_next', { p_shop: shopId });
+/** Chamar próximo (finaliza quem está na cadeira) ou "Não veio". null = ninguém esperando. */
+export const adminAdvance = (shopId: string, action: 'next' | 'no_show') =>
+  rpc<AdminTicket | null>('admin_advance', { p_shop: shopId, p_action: action });
 export const adminStartService = (ticketId: string) =>
   rpc<AdminTicket>('admin_start_service', { p_ticket_id: ticketId });
 export const adminFinishService = (ticketId: string) =>

@@ -240,44 +240,40 @@ try {
     await shot(admin, '13-admin-chamado');
   });
 
-  await step('Com atendimento em andamento, não dá para chamar outro (botão bloqueado)', async () => {
-    eq(await admin.getByRole('button', { name: 'Chamar próximo' }).isDisabled(), true, 'botão bloqueado');
+  await step('Com alguém na cadeira, o botão diz quem finaliza e quem chama (igual à TV)', async () => {
+    await admin.getByTestId('call-hint').getByText(/^Finaliza a 001 e chama a 002/).waitFor();
     // chamada direta SEM token (= anônimo) à função administrativa deve ser recusada pelo banco
     const r = await rpcFromPage(admin, 'admin_call_next', { p_barbershop_id: '00000000-0000-0000-0000-000000000000' }, '');
     eq(r.status === 403 || r.status === 400, true, 'RPC anônima recusada');
+    const r2 = await rpcFromPage(admin, 'admin_advance', { p_shop: '00000000-0000-0000-0000-000000000000' }, '');
+    eq(r2.status === 403 || r2.status === 400, true, 'RPC anônima recusada (admin_advance)');
   });
 
   await step('Cliente B passa a ser alertado em tempo real (pessoas à frente continua 1 até finalizar)', async () => {
     await B.getByText('Falta pouco para a sua vez!').waitFor(RT);
   });
 
-  await step('INICIAR ATENDIMENTO -> A vê "Atendimento em andamento"', async () => {
-    await admin.getByRole('button', { name: 'Iniciar atendimento' }).click();
-    await A.getByText('Atendimento em andamento').waitFor(RT);
-  });
-
-  await step('FINALIZAR ATENDIMENTO -> A vê "Atendimento concluído." / B vira "Você é o próximo!"', async () => {
-    await admin.getByRole('button', { name: 'Finalizar atendimento' }).click();
+  await step('CHAMAR PRÓXIMO com A na cadeira: A vê "Atendimento concluído." e B é chamado', async () => {
+    await admin.getByRole('button', { name: 'Chamar próximo' }).click();
     await A.getByText('Atendimento concluído.').waitFor(RT);
     await A.getByText('Valeu pela preferência! Volte sempre.').waitFor();
-    await B.getByText('Você é o próximo!').waitFor(RT);
+    await B.getByText('É sua vez!').waitFor(RT);
     await shot(A, '14-cliente-concluido');
     eq((await admin.getByTestId('stat-done').innerText()).replace(/\D/g, ''), '1', 'atendidos');
   });
 
-  // ------------------------------------------------------------------ pular / reativar
-  await step('Chamar 002 e PULAR: B vê "Sua senha foi pulada"; ao voltar, B perde a vez e vai para o fim', async () => {
-    await admin.getByRole('button', { name: 'Chamar próximo' }).click();
-    await B.getByText('É sua vez!').waitFor(RT);
-    await admin.getByRole('button', { name: 'Pular senha' }).click();
+  // ------------------------------------------------------------------ não veio / reativar
+  await step('NÃO VEIO: B vê "Sua senha foi pulada" e a 003 é chamada; ao voltar, B perde a vez e vai para o fim', async () => {
+    await admin.getByRole('button', { name: 'Não veio' }).click();
     await B.getByText('Sua senha foi pulada').waitFor(RT);
+    await admin.getByTestId('current-card').getByText('003').waitFor(RT);
     await admin.getByTestId('ticket-row-2').getByRole('button', { name: 'Voltar para o fim' }).click();
     await B.getByTestId('ahead-text').getByText('Você tem 2 pessoas à sua frente.').waitFor(RT);
   });
 
   // ------------------------------------------------------------------ cancelar
-  await step('CANCELAR SENHA 003 (presencial) com motivo; some da fila e vai para canceladas', async () => {
-    await admin.getByTestId('ticket-row-3').getByRole('button', { name: 'Cancelar' }).click();
+  await step('CANCELAR SENHA 003 (presencial, chamada) com motivo; some da fila e vai para canceladas', async () => {
+    await admin.getByTestId('current-card').getByRole('button', { name: 'Cancelar', exact: true }).click(); // 003 foi chamada no "Não veio"
     await admin.getByLabel('Motivo (opcional)').fill('Cliente foi embora');
     await admin.getByRole('dialog').getByRole('button', { name: 'Cancelar senha' }).click();
     await admin.waitForFunction(() => !document.querySelector('[data-testid="ticket-row-3"]'));

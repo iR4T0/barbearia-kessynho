@@ -42,7 +42,8 @@ select public.admin_finish_service(t.tid(:'shop_a', '2027-01-23', 2)) as x \gset
 select t.eq('media do dia: 20 min', public.get_public_queue('barbearia-a')->'queue'->>'avg_service_minutes', '20.0');
 select public.issue_ticket_online('barbearia-a', 'Espera Quatro', null, null) as r4 \gset
 select t.eq('#4 com 1 a frente: 20 min', (:'r4'::jsonb)->>'estimated_wait_minutes', '20');
-select t.ok('estimativa nao traz nomes de outros', not (public.get_public_queue('barbearia-a')::text like '%Espera%'));
+select t.ok('fila publica nao traz sobrenome de quem aguarda', not (public.get_public_queue('barbearia-a')::text ~ 'Espera (Um|Dois|Tres|Quatro)'));
+select t.eq('TV: primeiro nome das proximas (0020)', public.get_public_queue('barbearia-a')->'queue'->'next_names'->>'3', 'Espera');
 
 \echo '--- Desistencia pelo proprio cliente ---'
 select public.withdraw_ticket_by_token((:'r3'::jsonb)->>'token') as w \gset
@@ -372,5 +373,21 @@ select public.tv_remote('barbearia-a', :'tvcode', 'call_next') as r \gset
 select t.ok('ninguem esperando: so finaliza quem estava na cadeira', (:'r'::jsonb)->'queue'->>'current_number' is null);
 select t.raises('nao veio sem ninguem chamado', format($$select public.tv_remote('barbearia-a', %L, 'no_show')$$, :'tvcode'), 'NO_CURRENT_TICKET');
 select t.raises('chamar proximo com tudo vazio continua avisando', format($$select public.tv_remote('barbearia-a', %L, 'call_next')$$, :'tvcode'), 'NO_WAITING_TICKETS');
+
+\echo '--- Painel: um botao so, igual a TV (0020) ---'
+:as_anon
+select public.issue_ticket_online('barbearia-a', 'Painel Um', null, null) as p1 \gset
+select public.issue_ticket_online('barbearia-a', 'Painel Dois', null, null) as p2 \gset
+:as_a
+select public.admin_advance(:'shop_a') as a1 \gset
+select t.eq('painel: chama o primeiro', (:'a1'::jsonb)->>'name', 'Painel Um');
+select public.admin_advance(:'shop_a') as a2 \gset
+select t.eq('painel: chamar proximo ja finaliza quem estava', public.get_ticket_by_token((:'p1'::jsonb)->>'token')->'ticket'->>'status', 'done');
+select t.eq('painel: chama o segundo', (:'a2'::jsonb)->>'name', 'Painel Dois');
+select public.admin_advance(:'shop_a', 'no_show') as a3 \gset
+select t.eq('painel: nao veio passa a vez', public.get_ticket_by_token((:'p2'::jsonb)->>'token')->'ticket'->>'status', 'skipped');
+select t.raises('painel: acao invalida', format($$select public.admin_advance(%L, 'x')$$, :'shop_a'), 'INVALID_ACTION');
+:as_anon
+select t.raises('anon nao chama admin_advance', format($$select public.admin_advance(%L)$$, :'shop_a'), 'permission denied');
 
 \echo 'MELHORIAS: TODOS OS TESTES PASSARAM'

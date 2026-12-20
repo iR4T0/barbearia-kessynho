@@ -156,21 +156,40 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
     return () => window.removeEventListener('keydown', h);
   }, []);
 
-  // Setas do controle andam entre os botões do topo (Pesquisar música, Som da chamada).
+  // Setas do controle pulam direto para o botão mais perto naquela direção (como nos apps de TV):
+  // topo <-> botões do vídeo. Começa em "Chamar próximo".
   useEffect(() => {
     if (!soundOn || searchOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
-      const btns = Array.from(document.querySelectorAll<HTMLElement>('[data-tv-btn]'));
+      const dir = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd' }[e.key];
+      if (!dir) return;
+      const btns = Array.from(document.querySelectorAll<HTMLElement>('[data-tv-btn]')).filter((b) => b.offsetParent !== null);
       if (!btns.length) return;
-      const i = btns.indexOf(document.activeElement as HTMLElement);
-      const step = e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 1;
-      const next = btns[(i < 0 ? 0 : i + step + btns.length) % btns.length];
       e.preventDefault();
-      next?.focus();
+      const cur = document.activeElement as HTMLElement;
+      if (!btns.includes(cur)) {
+        (btns.find((b) => b.dataset.testid === 'tv-call-next') ?? btns[0])?.focus();
+        return;
+      }
+      const target = nearest(cur, btns, dir as 'l' | 'r' | 'u' | 'd');
+      // Nas pontas da fila de cima, dá a volta (direita no último vai para o primeiro).
+      if (target) target.focus();
+      else if (dir === 'r' || dir === 'l') {
+        const row = btns.filter((b) => Math.abs(center(b).y - center(cur).y) < 20);
+        (dir === 'r' ? row[0] : row[row.length - 1])?.focus();
+      }
+    };
+    // Setinha do controle (modo mouse) passando por cima de um botão já seleciona ele.
+    const onOver = (e: MouseEvent) => {
+      const b = (e.target as HTMLElement | null)?.closest?.('[data-tv-btn]') as HTMLElement | null;
+      if (b && document.activeElement !== b) b.focus();
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('mouseover', onOver);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('mouseover', onOver);
+    };
   }, [soundOn, searchOpen]);
 
   // Qualquer tecla ou toque depois também acorda o áudio (algumas TVs suspendem o som parado).
@@ -529,7 +548,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
             {showQueue ? (
               <>
                 <TicketPaper q={q} compact />
-                <NextList next={next} more={more} emptyText={hasCurrent ? 'Ninguém esperando' : null} compact />
+                <NextList next={next} names={q?.next_names} more={more} emptyText={hasCurrent ? 'Ninguém esperando' : null} compact />
               </>
             ) : (
               <StateText state={data.state} q={q} compact />
@@ -543,7 +562,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
         <div className="mt-[calc(var(--u)*3.5)] grid min-h-0 flex-1 grid-cols-[1.5fr_1fr] gap-[3vw]">
           <TicketPaper q={q} />
           <section className="flex min-h-0 flex-col">
-            <NextList next={next} more={more} emptyText={hasCurrent ? 'Ninguém esperando' : null} />
+            <NextList next={next} names={q?.next_names} more={more} emptyText={hasCurrent ? 'Ninguém esperando' : null} />
             <div className="mt-auto pt-[calc(var(--u)*2)]">
               <QrBlock url={clientUrl} short={clientShort} wait={takingOnline ? (q?.estimated_wait_minutes ?? null) : null} taking={takingOnline} />
             </div>
@@ -665,7 +684,7 @@ function TicketPaper({ q, compact = false }: { q: PublicQueue['queue']; compact?
 }
 
 /** As próximas senhas: a primeira com "A seguir". */
-function NextList({ next, more, emptyText, compact = false }: { next: number[]; more: number; emptyText: string | null; compact?: boolean }) {
+function NextList({ next, names = {}, more, emptyText, compact = false }: { next: number[]; names?: Record<string, string>; more: number; emptyText: string | null; compact?: boolean }) {
   if (next.length === 0 && !emptyText) return null;
   return (
     <div data-testid="tv-next">
@@ -679,7 +698,14 @@ function NextList({ next, more, emptyText, compact = false }: { next: number[]; 
                 i === 0 ? `${compact ? 'text-[length:calc(var(--u)*6.5)]' : 'text-[length:calc(var(--u)*10)]'} text-cream` : `${compact ? 'text-[length:calc(var(--u)*4.4)]' : 'text-[length:calc(var(--u)*6.5)]'} text-cream/65`
               }`}
             >
-              <span className="leading-none">{formatTicketNumber(n)}</span>
+              <span className="flex min-w-0 items-baseline gap-[1vw] leading-none">
+                {formatTicketNumber(n)}
+                {names[String(n)] ? (
+                  <span className={`truncate font-sans font-semibold ${i === 0 ? (compact ? 'text-[length:calc(var(--u)*3.4)]' : 'text-[length:calc(var(--u)*5)]') : compact ? 'text-[length:calc(var(--u)*2.8)]' : 'text-[length:calc(var(--u)*4)]'}`} data-testid="tv-next-name">
+                    {names[String(n)]}
+                  </span>
+                ) : null}
+              </span>
               {i === 0 ? (
                 <span className={`rounded-full bg-gold-500 font-sans font-bold uppercase text-white ${compact ? 'px-[1vw] py-[calc(var(--u)*0.5)] text-[length:calc(var(--u)*2)]' : 'px-[1.2vw] py-[calc(var(--u)*0.6)] text-[length:calc(var(--u)*2.4)]'}`}>
                   A seguir
@@ -729,6 +755,33 @@ function QrBlock({ url, short, wait, taking, compact = false }: { url: string; s
       </div>
     </div>
   );
+}
+
+function center(el: HTMLElement) {
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}
+
+/** Botão mais perto na direção da seta (distância na direção + 3x o desvio para o lado). */
+function nearest(from: HTMLElement, all: HTMLElement[], dir: 'l' | 'r' | 'u' | 'd'): HTMLElement | null {
+  const a = center(from);
+  let best: HTMLElement | null = null;
+  let bestScore = Infinity;
+  for (const el of all) {
+    if (el === from) continue;
+    const b = center(el);
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const main = dir === 'l' ? -dx : dir === 'r' ? dx : dir === 'u' ? -dy : dy;
+    const side = dir === 'l' || dir === 'r' ? Math.abs(dy) : Math.abs(dx);
+    if (main <= 4) continue;
+    const score = main + side * 3;
+    if (score < bestScore) {
+      bestScore = score;
+      best = el;
+    }
+  }
+  return best;
 }
 
 /** Bolinha da cor da tecla do controle que faz a mesma coisa (vermelho, verde, amarelo, azul). */

@@ -38,7 +38,7 @@ select t.eq('authenticated so executa API publica + admin + is_staff',
   (select string_agg(p.proname::text, ',' order by p.proname collate "C")
      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'EXECUTE')),
-  'admin_add_walkin,admin_call_next,admin_cancel_ticket,admin_close_queue,admin_dashboard,admin_finish_service,admin_get_history,admin_get_settings,admin_me,admin_music,admin_open_queue,admin_open_queue,admin_pause_queue,admin_recall_ticket,admin_restore_ticket,admin_resume_queue,admin_save_services,admin_save_settings,admin_set_next_number,admin_set_notice,admin_set_start_number,admin_skip_ticket,admin_start_service,get_public_queue,get_ticket_by_token,is_staff,issue_ticket_online,tv_music_advance,tv_remote,withdraw_ticket_by_token');
+  'admin_add_walkin,admin_advance,admin_call_next,admin_cancel_ticket,admin_close_queue,admin_dashboard,admin_finish_service,admin_get_history,admin_get_settings,admin_me,admin_music,admin_open_queue,admin_open_queue,admin_pause_queue,admin_recall_ticket,admin_restore_ticket,admin_resume_queue,admin_save_services,admin_save_settings,admin_set_next_number,admin_set_notice,admin_set_start_number,admin_skip_ticket,admin_start_service,get_public_queue,get_ticket_by_token,is_staff,issue_ticket_online,tv_music_advance,tv_remote,withdraw_ticket_by_token');
 select t.eq('ninguem de fora escreve em tabelas (INSERT/UPDATE/DELETE/TRUNCATE)',
   (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
     cross join (values ('anon'), ('authenticated')) r(rolname)
@@ -96,8 +96,8 @@ select t.eq('token invalido (vazio)',         public.get_ticket_by_token('')->>'
 select t.eq('token invalido (curto)',         public.get_ticket_by_token('abc')->>'found', 'false');
 select t.eq('token inexistente (formato ok)', public.get_ticket_by_token(repeat('f', 64))->>'found', 'false');
 select t.eq('token com injecao de SQL',       public.get_ticket_by_token($q$' or '1'='1$q$)->>'found', 'false');
-select t.ok('estado publico nao vaza nomes/telefones',
-  not (public.get_public_queue('barbearia-a')::text ~* '(phone|Cliente Privado|Rajada|98888)'));
+select t.ok('estado publico nao vaza telefones nem sobrenomes (so 1o nome das proximas, 0020)',
+  not (public.get_public_queue('barbearia-a')::text ~* '(phone|Cliente Privado|98888)'));
 
 \echo '--- Usuario logado que NAO e da equipe ---'
 :as_c
