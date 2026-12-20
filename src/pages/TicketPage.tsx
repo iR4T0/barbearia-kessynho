@@ -4,6 +4,7 @@ import { Button } from "../components/Button";
 import { Modal } from "../components/Modal";
 import { ShopHeader } from "../components/ShopHeader";
 import { SiteHeader } from "../components/SiteHeader";
+import { NoticeBanner } from "../components/NoticeBanner";
 import { useToast } from "../components/Toast";
 import { Card, ErrorBox } from "../components/ui";
 import { useLiveData } from "../hooks/useLiveData";
@@ -227,6 +228,8 @@ export function TicketPage({ token }: { token: string }) {
   return (
     <Shell>
       <SiteHeader shop={view.shop} live={live} />
+
+      {!finished ? <NoticeBanner notice={view.notice} /> : null}
 
       <section className="ticket-paper mt-2 text-center">
         <div className="px-6 pb-5 pt-6">

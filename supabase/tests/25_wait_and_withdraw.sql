@@ -172,4 +172,30 @@ select t.at('2027-02-14 09:00:00-03');
 select (public.admin_open_queue(:'shop_a'))->>'status' as os \gset
 select t.eq('domingo virou dia de fila', :'os', 'open');
 
+\echo '--- Recado do dia (0012) ---'
+:as_anon
+select t.eq('sem recado', coalesce(public.get_public_queue('barbearia-a')->>'notice', '-'), '-');
+:as_a
+select (public.admin_set_notice(:'shop_a', '  Volto   às 13h  '))->>'text' as nt \gset
+select t.eq('recado salvo e limpo', :'nt', 'Volto às 13h');
+select t.eq('painel mostra o recado', public.admin_dashboard(:'shop_a')->'notice'->>'text', 'Volto às 13h');
+select t.raises('recado curto demais', format($$select public.admin_set_notice(%L, 'x')$$, :'shop_a'), 'INVALID_NOTICE');
+select t.raises('recado longo demais', format($$select public.admin_set_notice(%L, %L)$$, :'shop_a', repeat('a', 141)), 'INVALID_NOTICE');
+:as_anon
+select t.eq('publico ve o recado', public.get_public_queue('barbearia-a')->'notice'->>'text', 'Volto às 13h');
+select t.eq('senha ve o recado', public.get_ticket_by_token((:'l1'::jsonb)->>'token')->'notice'->>'text', 'Volto às 13h');
+select t.raises('anon nao escreve recado', format($$select public.admin_set_notice(%L, 'oi oi')$$, :'shop_a'), 'permission denied');
+:as_b
+select t.raises('outra barbearia nao escreve recado', format($$select public.admin_set_notice(%L, 'oi oi')$$, :'shop_a'), 'NOT_AUTHORIZED');
+:as_root
+select t.at('2027-02-15 08:00:00-03');
+:as_anon
+select t.eq('recado some no dia seguinte', coalesce(public.get_public_queue('barbearia-a')->>'notice', '-'), '-');
+:as_a
+select public.admin_set_notice(:'shop_a', 'Hoje fecho às 17h') as x \gset
+select coalesce(public.admin_set_notice(:'shop_a', '')::text, '-') as cl \gset
+select t.eq('apagar recado', :'cl', '-');
+:as_anon
+select t.eq('publico sem recado depois de apagar', coalesce(public.get_public_queue('barbearia-a')->>'notice', '-'), '-');
+
 \echo 'MELHORIAS: TODOS OS TESTES PASSARAM'

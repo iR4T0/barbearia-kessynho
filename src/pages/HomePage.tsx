@@ -6,6 +6,7 @@ import { TakeTicketForm } from '../components/TakeTicketForm';
 import { SiteHeader } from '../components/SiteHeader';
 import { ErrorBox } from '../components/ui';
 import { useLiveData } from '../hooks/useLiveData';
+import { NoticeBanner } from '../components/NoticeBanner';
 import { getPublicQueue, getTicketByToken } from '../lib/api';
 import { formatTicketNumber, formatWait, pluralize, weekdaysText } from '../lib/format';
 import { isActiveStatus, STATUS_LABEL } from '../lib/queueLogic';
@@ -136,6 +137,8 @@ export function HomePage({ slug }: { slug: string }) {
           </p>
         }
       />
+
+      <NoticeBanner notice={data.notice} className="mt-6" />
 
       <section className="ticket-paper mt-8 text-center">
         <div className="px-6 pb-6 pt-6">

@@ -3,6 +3,7 @@ import { Button } from '../components/Button';
 import { CancelDialog, CloseQueueDialog, WalkinDialog } from '../components/admin/Dialogs';
 import { DaySummaryCard } from '../components/admin/DaySummaryCard';
 import { SettingsDialog } from '../components/admin/SettingsDialog';
+import { NoticeCard } from '../components/admin/NoticeCard';
 import { HistoryPanel } from '../components/admin/HistoryPanel';
 import { StatCard } from '../components/admin/StatCard';
 import { TicketRow } from '../components/admin/TicketRow';
@@ -12,6 +13,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useLiveData } from '../hooks/useLiveData';
 import {
   adminSetNextNumber,
+  adminSetNotice,
   adminAddWalkin,
   adminCallNext,
   adminCancelTicket,
@@ -230,6 +232,20 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
         <StatCard label="Cancelados" value={counts.cancelled} testId="stat-cancelled" />
         <StatCard label="Senha atual" value={formatTicketNumber(current?.number)} highlight testId="stat-current" />
       </section>
+
+      <div className="mt-5">
+        <NoticeCard
+          notice={data.notice ?? null}
+          busy={busy === 'notice-save' ? 'save' : busy === 'notice-clear' ? 'clear' : null}
+          onSave={(text) =>
+            run(
+              text ? 'notice-save' : 'notice-clear',
+              () => adminSetNotice(shop.id, text),
+              text ? 'Recado publicado.' : 'Recado apagado.',
+            )
+          }
+        />
+      </div>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
         <div className="space-y-5">

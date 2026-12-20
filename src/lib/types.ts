@@ -15,6 +15,11 @@ export interface ShopInfo {
 
 // --- Cliente --------------------------------------------------------------
 
+export interface ShopNotice {
+  text: string;
+  set_at: string;
+}
+
 export interface PublicQueue {
   found: true;
   shop: ShopInfo;
@@ -47,6 +52,8 @@ export interface PublicQueue {
     remaining: number | null;
     closed_reason: 'cutoff' | 'limit' | null;
   };
+  /** Recado do dia do barbeiro (null quando não há). */
+  notice?: ShopNotice | null;
 }
 
 export interface AdminSettings {
@@ -91,6 +98,7 @@ export interface TicketView {
   estimated_wait_minutes?: number | null;
   /** O próprio cliente ainda pode desistir pelo link. */
   can_withdraw?: boolean;
+  notice?: ShopNotice | null;
 }
 
 // --- Barbeiro -------------------------------------------------------------
@@ -143,6 +151,7 @@ export interface AdminDashboard {
   counts: AdminCounts;
   current: AdminTicket | null;
   tickets: AdminTicket[];
+  notice?: ShopNotice | null;
 }
 
 export interface HistoryEntry {

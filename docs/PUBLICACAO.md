@@ -27,6 +27,7 @@ No painel do projeto → **SQL Editor** → **New query**. Cole e execute, **nes
 9. `supabase/migrations/0009_start_number_and_no_show.sql`: número inicial da senha e "perdeu a vez, vai para o fim"
 10. `supabase/migrations/0010_change_next_number.sql`: mudar a próxima senha ou renumerar as de hoje com a fila aberta
 11. `supabase/migrations/0011_barber_settings.sql`: ajustes do barbeiro (dias da fila, limite de senhas pelo celular, horário para parar, informações da página)
+12. `supabase/migrations/0012_daily_notice.sql`: recado do dia do barbeiro (página do cliente, senha e TV)
 
 Cada um deve terminar com **Success. No rows returned**. Se algum der erro, **pare** e não execute os seguintes.
 

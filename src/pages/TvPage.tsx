@@ -201,6 +201,17 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
         </div>
       )}
 
+      {data.notice?.text ? (
+        <aside
+          role="status"
+          data-testid="tv-notice"
+          className="mx-[3vw] mb-[2vh] flex items-baseline gap-[2vw] rounded-[2.5vh] border-l-[1vh] border-gold-500 bg-graphite-700 px-[3vw] py-[2.2vh]"
+        >
+          <span className="shrink-0 font-display text-[3vh] font-semibold text-gold-300">Recado</span>
+          <span className="font-display text-[4.6vh] font-bold leading-tight text-cream">{data.notice.text}</span>
+        </aside>
+      ) : null}
+
       {/* Rodapé */}
       <footer className="px-[3vw] pb-[2.5vh] text-center text-[3vh] text-cream/70">
         Pegue sua senha pelo celular: <strong className="font-display text-gold-300">{clientUrl}</strong>

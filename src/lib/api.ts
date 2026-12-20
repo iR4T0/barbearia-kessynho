@@ -11,6 +11,7 @@ import type {
   HistoryEntry,
   NotFound,
   PublicQueue,
+  ShopNotice,
   TicketView,
 } from './types';
 
@@ -57,6 +58,8 @@ export const adminOpenQueue = (shopId: string, startNumber?: number | null) =>
     : rpc('admin_open_queue', { p_shop: shopId });
 export const adminSetNextNumber = (shopId: string, next: number, renumber: boolean) =>
   rpc('admin_set_next_number', { p_shop: shopId, p_next: next, p_renumber: renumber });
+export const adminSetNotice = (shopId: string, text: string) =>
+  rpc<ShopNotice | null>('admin_set_notice', { p_shop: shopId, p_text: text });
 export const adminPauseQueue = (shopId: string) => rpc('admin_pause_queue', { p_shop: shopId });
 export const adminResumeQueue = (shopId: string) => rpc('admin_resume_queue', { p_shop: shopId });
 export const adminCloseQueue = (shopId: string) => rpc('admin_close_queue', { p_shop: shopId });

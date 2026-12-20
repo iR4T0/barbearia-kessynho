@@ -277,6 +277,23 @@ try {
     await admin.getByRole('dialog').getByRole('button', { name: 'Fechar' }).last().click();
     await p.context().close();
   });
+  await step('Recado do dia: barbeiro publica "Volto às 13h"; aparece na página do cliente e na TV, e some ao apagar', async () => {
+    await admin.getByLabel('Recado').fill('Volto às 13h');
+    await admin.getByRole('button', { name: 'Publicar recado' }).click();
+    await admin.getByText('Recado publicado.').waitFor();
+    await admin.getByTestId('notice-status').waitFor(RT);
+    await shot(admin, '30-admin-recado');
+    const p = await newPage(mobile);
+    await p.goto(`${BASE}/`);
+    eq((await p.getByTestId('notice-banner').innerText()).includes('Volto às 13h'), true, 'recado na página do cliente');
+    await shot(p, '31-cliente-recado');
+    await TV.getByTestId('tv-notice').getByText('Volto às 13h').waitFor({ timeout: 15000 });
+    await shot(TV, '32-tv-recado');
+    await admin.getByRole('button', { name: 'Apagar' }).click();
+    await admin.getByText('Recado apagado.').waitFor();
+    await p.getByTestId('notice-banner').waitFor({ state: 'detached', timeout: 15000 });
+    await p.context().close();
+  });
 } catch {
   /* mensagem já impressa em step() */
 }
