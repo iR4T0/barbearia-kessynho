@@ -18,7 +18,7 @@
     window.__ytCalls.push('new:' + (opts.videoId || '') + (this.list ? '|' + opts.playerVars.list : ''));
     // fimDoRadio: simula o fim da última música do Mix.
     window.__ytEnd = function (fimDoRadio) {
-      if (fimDoRadio && self.list) self.index = self.list.length - 1;
+      if (fimDoRadio && self.list) { self.index = self.list.length - 1; self.vid = self.list[self.index]; }
       self.state = 0;
       opts.events.onStateChange({ data: 0 });
     };

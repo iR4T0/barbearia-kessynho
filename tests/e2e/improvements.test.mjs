@@ -35,7 +35,7 @@ async function step(name, fn) {
     passed++;
     console.log(`ok   - ${name}`);
   } catch (e) {
-    console.log(`FAIL - ${name}\n       ${String(e.message).split('\n')[0]}`);
+    console.log(`FAIL - ${name}\n       ${String(e.message).split("\n").slice(0,3).join(" ")}\n${(e.stack||"").split("\n").filter((l)=>l.includes("improvements.test")).slice(0,2).join("\n")}`);
     failures.push(`${name}: ${e.message.split('\n')[0]}`);
     throw e;
   }
@@ -397,15 +397,26 @@ try {
     await TV.evaluate(() => window.__ytEnd());
     await TV.waitForTimeout(800);
     if (!(await TV.getByTestId('tv-music-title').getByText('Pagode de Teste').count())) throw new Error('rádio parou antes do fim');
+    // O Mix acabou: o rádio começa outro a partir da última sugerida, sem parar
     await TV.evaluate(() => window.__ytEnd(true));
-    await TV.getByTestId('tv-music-title').getByText('Samba de Teste & Amigos').waitFor({ timeout: 15000 });
-    await admin.getByTestId('music-current').getByText('Samba de Teste & Amigos').waitFor({ timeout: 15000 });
+    await ytWait(TV, () => window.__ytCalls.includes('playlist:RDradio000002'), RT);
     // Colar link adiciona com o título certo
     await admin.getByLabel('Pesquisar no YouTube ou colar link').fill('https://youtu.be/ccccccccccc');
     await admin.getByRole('button', { name: 'Adicionar', exact: true }).click();
     await admin.getByText('Na fila.').first().waitFor();
     await admin.getByRole('button', { name: /Fila de músicas \(3\)/ }).click();
     await admin.getByTestId('music-queue').getByText('Música do Link').waitFor();
+    // Com música nova na fila, quando a atual acaba a TV vai para ela e abre o rádio dela
+    await fetch(`${BASE}/__log/clear`);
+    for (let i = 0; i < 60; i++) {
+      const log = await (await fetch(`${BASE}/__log`)).json();
+      if (log.some((l) => l.role === 'anon' && l.fn === 'get_public_queue' && l.body.includes('ccccccccccc'))) break;
+      await TV.waitForTimeout(500);
+    }
+    await setTime('2027-01-30 08:12:00-03');
+    await TV.evaluate(() => window.__ytEnd());
+    await ytWait(TV, () => window.__ytCalls.includes('playlist:RDccccccccccc'), RT);
+    await TV.getByTestId('tv-music-title').getByText('Música do Link').waitFor({ timeout: 15000 });
     await admin.getByTestId('music-current').scrollIntoViewIfNeeded();
     await shot(admin, '38-admin-musica-fila');
     await admin.getByRole('button', { name: 'Pausar', exact: true }).click();

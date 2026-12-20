@@ -95,6 +95,14 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
       if (error) safe(() => p.nextVideo());
       return true; // o próprio YouTube segue para a próxima
     }
+    if (!error && list && list.length > 1) {
+      // O Mix acabou: começa outro a partir da última que tocou, para o rádio nunca parar.
+      const last = safeGet(() => p.getVideoData?.()?.video_id) || list[list.length - 1];
+      if (last && last !== cur.id) {
+        safe(() => p.loadPlaylist({ list: radioList(last), listType: 'playlist', index: 0 }));
+        return true;
+      }
+    }
     if (error && radioOff.current !== cur.id && (!list || list.length <= 1)) {
       // O Mix não abriu: toca só a música escolhida.
       radioOff.current = cur.id;
@@ -176,17 +184,10 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
               if (shouldPlay()) safe(() => player.current?.playVideo());
             },
             onStateChange: (e: { data: number }) => {
-              if (e.data === PLAYING) {
-                readTitle();
-                // O rádio seguiu para outra, mas agora há música na fila do barbeiro: vai para ela.
-                const vid = safeGet(() => player.current?.getVideoData?.()?.video_id);
-                const cur = live.current.current;
-                if (live.current.controlled && !live.current.radio && cur && vid && vid !== cur.id && live.current.music) {
-                  live.current.onEnded?.(live.current.music.version);
-                }
-              }
+              if (e.data === PLAYING) readTitle();
               if (e.data === ENDED && live.current.controlled && live.current.music) {
                 if (live.current.radio && radioNext(false)) return;
+                loadedId.current = null; // a próxima da fila carrega de novo, mesmo se for a mesma
                 live.current.onEnded?.(live.current.music.version);
               }
             },
