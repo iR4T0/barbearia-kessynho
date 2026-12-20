@@ -394,9 +394,9 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
       <header className="flex shrink-0 items-center justify-between gap-[2vw]">
         <div className="flex min-w-0 items-center gap-[1.2vw]">
           <img src={data.shop.logo_url ?? '/logo.svg'} alt="" className="size-[calc(var(--u)*6.5)] shrink-0 rounded-full" />
-          <h1 className="truncate font-display text-[length:calc(var(--u)*3.8)] text-cream">{data.shop.name}</h1>
+          <h1 className="truncate font-display text-[length:calc(var(--u)*3.4)] text-cream">{data.shop.name}</h1>
         </div>
-        <div className="flex shrink-0 items-center gap-[1.6vw]">
+        <div className="flex shrink-0 items-center gap-[1vw]">
           {remoteMsg ? <span role="alert" className="max-w-[30vw] truncate text-[length:calc(var(--u)*2.2)] font-semibold text-gold-300">{remoteMsg}</span> : null}
           {!live ? <span className="text-[length:calc(var(--u)*2.2)] text-cream/50">reconectando…</span> : null}
           {soundOn && showQueue ? (
@@ -407,7 +407,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
                 data-testid="tv-call-next"
                 aria-disabled={remoteBusy}
                 onClick={() => void remoteCall('call_next')}
-                className="bg-white text-ink rounded-full px-[1.4vw] py-[calc(var(--u)*0.8)] text-[length:calc(var(--u)*2.2)] font-semibold outline-none focus:ring-[length:calc(var(--u)*0.5)] focus:ring-white focus:ring-offset-[length:calc(var(--u)*0.3)] focus:ring-offset-ink disabled:opacity-60"
+                className="bg-white text-ink rounded-full px-[1.1vw] py-[calc(var(--u)*0.8)] text-[length:calc(var(--u)*2)] font-semibold outline-none focus:ring-[length:calc(var(--u)*0.5)] focus:ring-white focus:ring-offset-[length:calc(var(--u)*0.3)] focus:ring-offset-ink disabled:opacity-60"
               >
                 <KeyDot color="#d62839" />
                 Chamar próximo
@@ -419,7 +419,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
                   data-testid="tv-recall"
                   aria-disabled={remoteBusy}
                   onClick={() => void remoteCall('recall')}
-                  className="bg-white/[0.1] text-cream rounded-full px-[1.4vw] py-[calc(var(--u)*0.8)] text-[length:calc(var(--u)*2.2)] font-semibold outline-none focus:ring-[length:calc(var(--u)*0.5)] focus:ring-white focus:ring-offset-[length:calc(var(--u)*0.3)] focus:ring-offset-ink disabled:opacity-60"
+                  className="bg-white/[0.1] text-cream rounded-full px-[1.1vw] py-[calc(var(--u)*0.8)] text-[length:calc(var(--u)*2)] font-semibold outline-none focus:ring-[length:calc(var(--u)*0.5)] focus:ring-white focus:ring-offset-[length:calc(var(--u)*0.3)] focus:ring-offset-ink disabled:opacity-60"
                 >
                   <KeyDot color="#2fa84f" />
                   Chamar de novo
@@ -432,7 +432,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
                   data-testid="tv-no-show"
                   aria-disabled={remoteBusy}
                   onClick={() => void remoteCall('no_show')}
-                  className="bg-white/[0.1] text-cream rounded-full px-[1.4vw] py-[calc(var(--u)*0.8)] text-[length:calc(var(--u)*2.2)] font-semibold outline-none focus:ring-[length:calc(var(--u)*0.5)] focus:ring-white focus:ring-offset-[length:calc(var(--u)*0.3)] focus:ring-offset-ink disabled:opacity-60"
+                  className="bg-white/[0.1] text-cream rounded-full px-[1.1vw] py-[calc(var(--u)*0.8)] text-[length:calc(var(--u)*2)] font-semibold outline-none focus:ring-[length:calc(var(--u)*0.5)] focus:ring-white focus:ring-offset-[length:calc(var(--u)*0.3)] focus:ring-offset-ink disabled:opacity-60"
                 >
                   <KeyDot color="#e6c229" />
                   Não veio
@@ -446,9 +446,9 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
               data-tv-btn
               data-testid="tv-search-open"
               onClick={() => setSearchOpen(true)}
-              className="flex items-center gap-[0.6vw] rounded-full bg-gold-500 px-[1.4vw] py-[calc(var(--u)*0.8)] text-[length:calc(var(--u)*2.2)] font-semibold text-white outline-none focus:ring-[length:calc(var(--u)*0.5)] focus:ring-white focus:ring-offset-[length:calc(var(--u)*0.3)] focus:ring-offset-ink"
+              className="flex items-center gap-[0.6vw] rounded-full bg-gold-500 px-[1.1vw] py-[calc(var(--u)*0.8)] text-[length:calc(var(--u)*2)] font-semibold text-white outline-none focus:ring-[length:calc(var(--u)*0.5)] focus:ring-white focus:ring-offset-[length:calc(var(--u)*0.3)] focus:ring-offset-ink"
             >
-              <KeyDot color="#2f6fd6" />
+              <KeyDot color="#2f6fd6" ring />
               Pesquisar música
             </button>
           ) : null}
@@ -459,7 +459,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
               data-testid="tv-sound-toggle"
               aria-pressed={callSound}
               onClick={toggleCallSound}
-              className="flex items-center gap-[0.6vw] rounded-full bg-white/[0.06] px-[1.2vw] py-[calc(var(--u)*0.8)] text-[length:calc(var(--u)*2.2)] font-semibold text-cream/75 focus-visible:outline-[length:calc(var(--u)*0.4)] focus-visible:outline-offset-[calc(var(--u)*0.4)] focus-visible:outline-gold-500"
+              className="flex items-center gap-[0.6vw] rounded-full bg-white/[0.06] px-[1vw] py-[calc(var(--u)*0.8)] text-[length:calc(var(--u)*2)] font-semibold text-cream/75 focus-visible:outline-[length:calc(var(--u)*0.4)] focus-visible:outline-offset-[calc(var(--u)*0.4)] focus-visible:outline-gold-500"
             >
               <span className={`size-[calc(var(--u)*1.2)] rounded-full ${callSound ? 'bg-ok' : 'bg-cream/30'}`} aria-hidden="true" />
               {callSound ? 'Som ligado' : 'Som desligado'}
@@ -732,8 +732,8 @@ function QrBlock({ url, short, wait, taking, compact = false }: { url: string; s
 }
 
 /** Bolinha da cor da tecla do controle que faz a mesma coisa (vermelho, verde, amarelo, azul). */
-function KeyDot({ color }: { color: string }) {
-  return <span aria-hidden="true" className="mr-[0.5vw] inline-block size-[calc(var(--u)*1.3)] rounded-full align-middle" style={{ background: color }} />;
+function KeyDot({ color, ring = false }: { color: string; ring?: boolean }) {
+  return <span aria-hidden="true" className="mr-[0.5vw] inline-block size-[calc(var(--u)*1.3)] rounded-full align-middle" style={{ background: color, boxShadow: ring ? "0 0 0 2px #fff" : undefined }} />;
 }
 
 const musicBtn =
