@@ -10,7 +10,7 @@ import { Card, ErrorBox, inputClass, LiveDot, StatusBadge } from '../components/
 import { useAuth } from '../hooks/useAuth';
 import { useLiveData } from '../hooks/useLiveData';
 import {
-  adminSetStartNumber,
+  adminSetNextNumber,
   adminAddWalkin,
   adminCallNext,
   adminCancelTicket,
@@ -307,14 +307,23 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
             ) : null}
 
             <div className="mt-4 grid gap-2">
-              {(status === null || (status !== 'closed' && counts.issued === 0)) && data.weekday_allowed ? (
+              {(status === null && data.weekday_allowed) || status === 'open' || status === 'paused' ? (
                 <StartNumberField
                   key={q?.id ?? 'novo'}
                   initial={q ? q.last_number + 1 : startNumber}
+                  issued={counts.issued}
+                  firstNumber={tickets.length ? Math.min(...tickets.map((t) => t.number)) : null}
                   onChange={setStartNumber}
                   onSave={
                     q
-                      ? (n) => void run('start-number', () => adminSetStartNumber(shop.id, n), `A primeira senha de hoje será ${formatTicketNumber(n)}.`)
+                      ? (n, renumber) =>
+                          void run(
+                            'start-number',
+                            () => adminSetNextNumber(shop.id, n, renumber),
+                            renumber
+                              ? `Senhas de hoje renumeradas. A primeira agora é ${formatTicketNumber(n)}.`
+                              : `A próxima senha será ${formatTicketNumber(n)}.`,
+                          )
                       : undefined
                   }
                   busy={busy === 'start-number'}
@@ -424,46 +433,97 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
   );
 }
 
-/** Número da primeira senha do dia (o barbeiro continua a sequência das senhas de papel). */
+/** Número da senha: a primeira do dia, ou a próxima com a fila já andando (com opção de renumerar). */
 function StartNumberField({
   initial,
+  issued,
+  firstNumber,
   onChange,
   onSave,
   busy,
 }: {
   initial: number;
+  issued: number;
+  firstNumber: number | null;
   onChange: (n: number) => void;
-  onSave?: (n: number) => void;
+  onSave?: (n: number, renumber: boolean) => void;
   busy: boolean;
 }) {
   const [value, setValue] = useState(String(initial));
+  const [renumber, setRenumber] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  // Enquanto o barbeiro não mexe no campo, ele acompanha a fila (nova senha => próximo número).
+  useEffect(() => {
+    if (!dirty) setValue(String(renumber && firstNumber !== null ? firstNumber : initial));
+  }, [initial, firstNumber, renumber, dirty]);
   const n = Number.parseInt(value, 10);
   const valid = Number.isInteger(n) && n >= 1 && n <= 9999;
+  const hasTickets = issued > 0 && firstNumber !== null;
+  const tooLow = hasTickets && !renumber && valid && n < initial;
+  const unchanged = renumber ? n === firstNumber : n === initial;
   return (
     <div className="rounded-xl bg-white/5 p-3">
       <label htmlFor="start-number" className="block text-sm font-semibold text-cream">
-        Primeira senha de hoje
+        {hasTickets ? 'Próxima senha' : 'Primeira senha de hoje'}
       </label>
       <div className="mt-2 flex gap-2">
         <input
           id="start-number"
           inputMode="numeric"
-          className={`${inputClass} w-32 text-center text-lg font-bold`}
+          className={`${inputClass} !w-32 text-center text-lg font-bold`}
           value={value}
           onChange={(e) => {
             const v = e.target.value.replace(/\D/g, '').slice(0, 4);
             setValue(v);
+            setDirty(true);
             const x = Number.parseInt(v, 10);
             if (x >= 1) onChange(x);
           }}
         />
         {onSave ? (
-          <Button variant="dark" disabled={!valid || busy || n === initial} loading={busy} onClick={() => valid && onSave(n)}>
+          <Button
+            variant="dark"
+            disabled={!valid || busy || unchanged || tooLow}
+            loading={busy}
+            onClick={() => {
+              if (!valid) return;
+              onSave(n, hasTickets && renumber);
+              setDirty(false);
+              setRenumber(false);
+            }}
+          >
             Salvar
           </Button>
         ) : null}
       </div>
-      <p className="mt-1.5 text-xs text-cream/55">Continue de onde parou nas senhas de papel. Dá para mudar até sair a primeira senha.</p>
+      {hasTickets && onSave ? (
+        <label className="mt-3 flex min-h-11 cursor-pointer items-start gap-3 text-sm text-cream/85">
+          <input
+            type="checkbox"
+            className="mt-0.5 size-5 accent-[var(--color-gold-500)]"
+            checked={renumber}
+            onChange={(e) => {
+              setRenumber(e.target.checked);
+              setDirty(false);
+            }}
+          />
+          <span>
+            {issued === 1 ? 'Renumerar a senha de hoje' : `Renumerar as ${issued} senhas de hoje`}
+            {renumber && valid && firstNumber !== null ? (
+              <> (a {String(firstNumber).padStart(3, '0')} vira {String(n).padStart(3, '0')}, e as outras seguem)</>
+            ) : null}
+          </span>
+        </label>
+      ) : null}
+      <p className="mt-1.5 text-xs text-cream/55">
+        {!hasTickets
+          ? 'Continue de onde parou nas senhas de papel.'
+          : renumber
+            ? 'Os clientes continuam com o mesmo link e veem o número novo na hora.'
+            : tooLow
+              ? `Use um número a partir de ${String(initial).padStart(3, '0')}. Para trocar as que já saíram, marque "Renumerar".`
+              : 'As senhas que já saíram ficam como estão.'}
+      </p>
     </div>
   );
 }

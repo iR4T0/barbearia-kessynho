@@ -10,6 +10,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   NOT_OPERATING_DAY: 'Hoje não há retirada de senhas. Confira os dias de atendimento na página inicial.',
   QUEUE_NOT_OPEN: 'A fila ainda não foi aberta.',
   START_NUMBER_LOCKED: 'Já saiu senha hoje, então o número inicial não pode mais mudar.',
+  NEXT_NUMBER_TOO_LOW: 'A próxima senha precisa ser maior que a última que saiu. Para trocar as que já saíram, marque "Renumerar".',
   INVALID_START_NUMBER: 'Use um número de 1 a 9999.',
   QUEUE_CLOSED: 'O expediente já foi encerrado.',
   QUEUE_PAUSED: 'A fila está pausada no momento.',

@@ -25,6 +25,7 @@ No painel do projeto → **SQL Editor** → **New query**. Cole e execute, **nes
 7. `supabase/migrations/0007_wait_estimate_and_withdraw.sql` — tempo estimado de espera e desistência pelo cliente
 8. `supabase/migrations/0008_shop_public_info.sql`: endereço, WhatsApp, Instagram e horário na página inicial
 9. `supabase/migrations/0009_start_number_and_no_show.sql`: número inicial da senha e "perdeu a vez, vai para o fim"
+10. `supabase/migrations/0010_change_next_number.sql`: mudar a próxima senha ou renumerar as de hoje com a fila aberta
 
 Cada um deve terminar com **Success. No rows returned**. Se algum der erro, **pare** e não execute os seguintes.
 

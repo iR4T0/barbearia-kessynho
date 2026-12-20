@@ -115,7 +115,8 @@ const HISTORY_LABEL: Record<string, string> = {
   service_finished: 'Atendimento finalizado',
   ticket_skipped: 'Senha pulada',
   ticket_restored: 'Senha voltou para o fim da fila',
-  start_number_set: 'Número inicial definido',
+  start_number_set: 'Numeração alterada, próxima senha',
+  tickets_renumbered: 'Senhas de hoje renumeradas, primeira',
   ticket_cancelled: 'Senha cancelada',
   ticket_withdrawn: 'Cliente desistiu',
 };

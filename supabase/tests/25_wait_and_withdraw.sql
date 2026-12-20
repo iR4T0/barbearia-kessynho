@@ -107,7 +107,21 @@ select public.issue_ticket_online('barbearia-a', 'Papel Um', null, null) as p1 \
 select t.eq('fila aberta em 250: primeira senha e 250', (:'p1'::jsonb)->'ticket'->>'number', '250');
 select t.eq('emitidas conta senhas, nao o numero', public.get_public_queue('barbearia-a')->'queue'->>'issued_count', '1');
 :as_a
-select t.raises('nao muda o numero depois de emitir', format($$select public.admin_set_start_number(%L, 300)$$, :'shop_a'), 'START_NUMBER_LOCKED');
+select t.raises('proxima nao pode ser menor que a ultima', format($$select public.admin_set_next_number(%L, 250)$$, :'shop_a'), 'NEXT_NUMBER_TOO_LOW');
+select (public.admin_set_next_number(:'shop_a', 300))->>'next_number' as nn \gset
+select t.eq('so as proximas: proxima vira 300', :'nn', '300');
+:as_anon
+select public.issue_ticket_online('barbearia-a', 'Papel Dois', null, null) as p2 \gset
+select t.eq('nova senha sai 300', (:'p2'::jsonb)->'ticket'->>'number', '300');
+select t.eq('a 250 continua 250', public.get_ticket_by_token((:'p1'::jsonb)->>'token')->'ticket'->>'number', '250');
+:as_a
+select (public.admin_set_next_number(:'shop_a', 500, true))->>'next_number' as nn \gset
+select t.eq('renumerar: proxima depois de 500 e 550 e 551', :'nn', '551');
+:as_anon
+select t.eq('renumerar: primeira vira 500', public.get_ticket_by_token((:'p1'::jsonb)->>'token')->'ticket'->>'number', '500');
+select t.eq('renumerar: segunda vira 550 (mantem a distancia)', public.get_ticket_by_token((:'p2'::jsonb)->>'token')->'ticket'->>'number', '550');
+select t.eq('publico: proximas renumeradas', (public.get_public_queue('barbearia-a')->'queue'->'next_numbers')::text, '[500, 550]');
+:as_a
 select t.raises('numero invalido', format($$select public.admin_set_start_number(%L, 0)$$, :'shop_a'), 'INVALID_START_NUMBER');
 :as_anon
 select t.raises('anon nao define numero', format($$select public.admin_set_start_number(%L, 10)$$, :'shop_a'), 'permission denied');

@@ -233,7 +233,26 @@ try {
     await takeTicket(p, 'Papel');
     eq((await p.getByTestId('ticket-number').innerText()).trim(), '250', 'primeira senha');
     await admin.getByTestId('ticket-row-250').waitFor(RT);
-    if (await admin.getByLabel('Primeira senha de hoje').count()) throw new Error('campo do número deveria sumir depois da 1ª senha');
+    // Com a fila andando, o campo vira "Próxima senha" e acompanha a fila
+    await admin.waitForFunction(() => document.querySelector('#start-number')?.value === '251', null, RT);
+    await admin.getByText('Próxima senha', { exact: true }).waitFor();
+    // Renumerar as de hoje: a 250 vira 300 e o cliente vê na hora, com o mesmo link
+    await admin.getByLabel(/Renumerar a senha de hoje/).check();
+    await admin.getByLabel('Próxima senha').fill('300');
+    await admin.getByRole('button', { name: 'Salvar' }).click();
+    await p.waitForFunction(() => document.querySelector('[data-testid="ticket-number"]')?.textContent?.trim() === '300', null, RT);
+    await admin.getByTestId('ticket-row-300').waitFor(RT);
+    await shot(admin, '27-admin-renumerar');
+    // Só as próximas: menor que a última não deixa salvar
+    await admin.getByLabel('Próxima senha').fill('299');
+    eq(await admin.getByRole('button', { name: 'Salvar' }).isDisabled(), true, 'não salva número menor que o último');
+    await admin.getByLabel('Próxima senha').fill('320');
+    await admin.getByRole('button', { name: 'Salvar' }).click();
+    const p2 = await newPage(mobile);
+    await takeTicket(p2, 'Depois');
+    eq((await p2.getByTestId('ticket-number').innerText()).trim(), '320', 'só as próximas');
+    eq((await p.getByTestId('ticket-number').innerText()).trim(), '300', 'a que já saiu continua');
+    await p2.context().close();
     await p.context().close();
   });
 } catch {
