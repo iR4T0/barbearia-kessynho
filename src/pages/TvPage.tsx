@@ -5,6 +5,7 @@ import { getPublicQueue } from '../lib/api';
 import { shouldAnnounce, speechText } from '../lib/announce';
 import { formatTicketNumber, formatWait, pluralize } from '../lib/format';
 import { QrCode } from '../components/QrCode';
+import { TvMusic, type TvMusicHandle } from '../components/TvMusic';
 import type { NotFound, PublicQueue, QueueState } from '../lib/types';
 
 /**
@@ -37,6 +38,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
   const audioRef = useRef<AudioContext | null>(null);
   const wakeRef = useRef<WakeLockLike | null>(null);
   const prevNumber = useRef<number | null | undefined>(undefined);
+  const musicRef = useRef<TvMusicHandle>(null);
 
   const { data, live } = useLiveData<PublicQueue | NotFound>({
     fetcher: async () => {
@@ -117,6 +119,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
     if (!shouldAnnounce(prev, current) || current === null) return;
 
     setCalling(current);
+    musicRef.current?.duck();
     if (soundOn) {
       playChime(audioRef.current);
       window.setTimeout(() => speak(speechText(current)), 900);
@@ -126,7 +129,10 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
   // A tela cheia da chamada some sozinha (timer próprio: não depende da fila mudar).
   useEffect(() => {
     if (calling === null) return;
-    const t = window.setTimeout(() => setCalling(null), CALL_MS);
+    const t = window.setTimeout(() => {
+      setCalling(null);
+      musicRef.current?.resume();
+    }, CALL_MS);
     return () => window.clearTimeout(t);
   }, [calling]);
 
@@ -146,6 +152,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
     } catch {
       /* navegador sem tela cheia */
     }
+    musicRef.current?.start();
     setSoundOn(true);
   }
 
@@ -157,7 +164,10 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
   }
 
   const q = data.queue;
-  const next = (q?.next_numbers ?? []).slice(0, 4);
+  const music = data.tv?.youtube ?? null;
+  // Menos linhas de "Próximas" quando a música e o recado ocupam espaço.
+  const maxNext = 4 - (music ? 1 : 0) - (music && data.notice?.text ? 1 : 0);
+  const next = (q?.next_numbers ?? []).slice(0, maxNext);
   const more = q ? Math.max(q.waiting_count - next.length, 0) : 0;
   const clientUrl = `${window.location.origin}${clientPath}`;
   const clientShort = `${window.location.host}${clientPath === '/' ? '' : clientPath}`;
@@ -237,9 +247,12 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
             )}
             {more > 0 ? <p className="mt-[1.5vh] text-[2.8vh] text-cream/55">e mais {more}</p> : null}
 
-            {takingOnline ? (
-              <QrBlock url={clientUrl} short={clientShort} wait={q?.estimated_wait_minutes ?? null} />
-            ) : null}
+            <div className="mt-auto flex flex-col gap-[2vh] pt-[2vh]">
+              {music ? <TvMusic ref={musicRef} url={music} className="aspect-video h-[20vh] self-start" /> : null}
+              {takingOnline ? (
+                <QrBlock url={clientUrl} short={clientShort} wait={q?.estimated_wait_minutes ?? null} />
+              ) : null}
+            </div>
           </section>
         </div>
       ) : (
@@ -252,6 +265,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
               {q.waiting_count} {pluralize(q.waiting_count, 'pessoa aguardando', 'pessoas aguardando')}
             </p>
           ) : null}
+          {music ? <TvMusic ref={musicRef} url={music} className="aspect-video h-[28vh]" /> : null}
         </div>
       )}
 
@@ -294,7 +308,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
 
 function QrBlock({ url, short, wait }: { url: string; short: string; wait: number | null }) {
   return (
-    <div className="mt-auto flex items-center gap-[1.6vw] rounded-[2.4vh] bg-graphite-700 p-[2vh]" data-testid="tv-qr">
+    <div className="flex items-center gap-[1.6vw] rounded-[2.4vh] bg-graphite-700 p-[2vh]" data-testid="tv-qr">
       <QrCode value={url} className="size-[17vh] shrink-0 rounded-[1.2vh]" title="QR Code para pegar senha pelo celular" />
       <div className="min-w-0">
         <p className="font-display text-[3.4vh] leading-tight text-cream">Pegue sua senha pelo celular</p>

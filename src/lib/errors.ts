@@ -19,6 +19,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   INVALID_WHATSAPP: 'WhatsApp inválido. Use DDD + número, por exemplo (28) 99999-0000.',
   INVALID_INSTAGRAM: 'Instagram inválido. Use só o nome, sem espaços, por exemplo kessynho07.',
   INVALID_HOURS_NOTE: 'Horário de funcionamento: use de 2 a 120 letras, ou deixe em branco.',
+  INVALID_YOUTUBE: 'Cole um link do YouTube (vídeo ou playlist), ou deixe em branco.',
   INVALID_NOTICE: 'O recado precisa ter de 2 a 140 letras.',
   START_NUMBER_LOCKED: 'Já saiu senha hoje, então o número inicial não pode mais mudar.',
   NEXT_NUMBER_TOO_LOW: 'A próxima senha precisa ser maior que a última que saiu. Para trocar as que já saíram, marque "Renumerar".',

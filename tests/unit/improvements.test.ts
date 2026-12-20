@@ -34,3 +34,13 @@ test('histórico mostra a desistência do cliente', () => {
     'Cliente desistiu 004',
   );
 });
+
+import { parseYoutube } from '../../src/lib/youtube.ts';
+test('parseYoutube: vídeo, playlist, youtu.be e links inválidos', () => {
+  assert.deepEqual(parseYoutube('https://www.youtube.com/watch?v=dQw4w9WgXcQ'), { videoId: 'dQw4w9WgXcQ', listId: null });
+  assert.deepEqual(parseYoutube('youtu.be/dQw4w9WgXcQ?si=abc'), { videoId: 'dQw4w9WgXcQ', listId: null });
+  assert.deepEqual(parseYoutube('https://music.youtube.com/playlist?list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG'), { videoId: null, listId: 'PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG' });
+  assert.deepEqual(parseYoutube('https://m.youtube.com/watch?v=dQw4w9WgXcQ&list=RDdQw4w9WgXcQ'), { videoId: 'dQw4w9WgXcQ', listId: 'RDdQw4w9WgXcQ' });
+  assert.equal(parseYoutube('https://exemplo.com/watch?v=dQw4w9WgXcQ'), null);
+  assert.equal(parseYoutube(''), null);
+});

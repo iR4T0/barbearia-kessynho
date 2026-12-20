@@ -198,4 +198,16 @@ select t.eq('apagar recado', :'cl', '-');
 :as_anon
 select t.eq('publico sem recado depois de apagar', coalesce(public.get_public_queue('barbearia-a')->>'notice', '-'), '-');
 
+\echo '--- Musica na TV (0013) ---'
+:as_a
+select public.admin_save_settings(:'shop_a', '{"weekdays":[6],"default_service_minutes":"30","tv_youtube":" https://www.youtube.com/playlist?list=PLabc123 "}'::jsonb) as st \gset
+select t.eq('salva link do youtube', (:'st'::jsonb)->>'tv_youtube', 'https://www.youtube.com/playlist?list=PLabc123');
+select t.raises('link que nao e do youtube', format($$select public.admin_save_settings(%L, '{"weekdays":[6],"default_service_minutes":"30","tv_youtube":"https://exemplo.com/x"}')$$, :'shop_a'), 'INVALID_YOUTUBE');
+select t.eq('link invalido nao muda nada', public.admin_get_settings(:'shop_a')->>'tv_youtube', 'https://www.youtube.com/playlist?list=PLabc123');
+:as_anon
+select t.eq('TV recebe o link', public.get_public_queue('barbearia-a')->'tv'->>'youtube', 'https://www.youtube.com/playlist?list=PLabc123');
+:as_a
+select public.admin_save_settings(:'shop_a', '{"weekdays":[6],"default_service_minutes":"30","tv_youtube":""}'::jsonb) as st \gset
+select t.eq('apaga o link', coalesce((:'st'::jsonb)->>'tv_youtube', '-'), '-');
+
 \echo 'MELHORIAS: TODOS OS TESTES PASSARAM'

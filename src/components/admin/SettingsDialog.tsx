@@ -25,6 +25,7 @@ interface Form {
   address: string;
   whatsapp: string;
   instagram: string;
+  tv_youtube: string;
 }
 
 /** Ajustes que o próprio barbeiro muda: dias da fila, limites e informações da página. */
@@ -48,6 +49,7 @@ export function SettingsDialog({ open, shopId, onClose, onSaved }: { open: boole
           address: s.address ?? '',
           whatsapp: s.whatsapp ? formatStoredPhone(s.whatsapp) : '',
           instagram: s.instagram ?? '',
+          tv_youtube: s.tv_youtube ?? '',
         }),
       )
       .catch((e) => setError(friendlyMessage(e)));
@@ -146,6 +148,24 @@ export function SettingsDialog({ open, shopId, onClose, onSaved }: { open: boole
             </Field>
             <Field label="Instagram" htmlFor="set-instagram">
               <input id="set-instagram" className={inputClass} value={form.instagram} placeholder="kessynho07" onChange={(e) => set('instagram', e.target.value.trim())} />
+            </Field>
+          </section>
+
+          <section className="space-y-4 border-t border-white/10 pt-5">
+            <h3 className="font-bold text-cream">Tela da TV</h3>
+            <Field
+              label="Música na TV (link do YouTube)"
+              htmlFor="set-youtube"
+              hint="Cole o link de uma playlist ou de um vídeo. A música pausa sozinha quando você chama uma senha. Em branco = sem música."
+            >
+              <input
+                id="set-youtube"
+                inputMode="url"
+                className={inputClass}
+                value={form.tv_youtube}
+                placeholder="https://www.youtube.com/playlist?list=..."
+                onChange={(e) => set('tv_youtube', e.target.value)}
+              />
             </Field>
           </section>
 

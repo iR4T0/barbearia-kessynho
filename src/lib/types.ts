@@ -54,6 +54,8 @@ export interface PublicQueue {
   };
   /** Recado do dia do barbeiro (null quando não há). */
   notice?: ShopNotice | null;
+  /** Opções da tela da TV. */
+  tv?: { youtube: string | null };
 }
 
 export interface AdminSettings {
@@ -65,6 +67,7 @@ export interface AdminSettings {
   whatsapp: string | null;
   instagram: string | null;
   hours_note: string | null;
+  tv_youtube?: string | null;
 }
 
 export interface NotFound {

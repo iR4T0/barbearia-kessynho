@@ -306,6 +306,22 @@ try {
     await p.getByTestId('notice-banner').waitFor({ state: 'detached', timeout: 15000 });
     await p.context().close();
   });
+  await step('Música na TV: link do YouTube nos Ajustes aparece na TV; link errado mostra aviso', async () => {
+    await admin.getByRole('button', { name: 'Ajustes' }).click();
+    const dlg = admin.getByRole('dialog');
+    await dlg.getByLabel('Música na TV (link do YouTube)').waitFor();
+    await dlg.getByLabel('Música na TV (link do YouTube)').fill('https://exemplo.com/musica');
+    await dlg.getByRole('button', { name: 'Salvar ajustes' }).click();
+    await dlg.getByText('Cole um link do YouTube').waitFor();
+    await dlg.getByLabel('Música na TV (link do YouTube)').fill('https://www.youtube.com/playlist?list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG');
+    await dlg.getByLabel('Música na TV (link do YouTube)').scrollIntoViewIfNeeded();
+    await shot(admin, '34-admin-musica');
+    await dlg.getByRole('button', { name: 'Salvar ajustes' }).click();
+    await admin.getByText('Ajustes salvos.').waitFor();
+    await TV.getByTestId('tv-music').waitFor({ timeout: 15000 });
+    await TV.waitForTimeout(1500);
+    await shot(TV, '35-tv-musica');
+  });
 } catch {
   /* mensagem já impressa em step() */
 }
