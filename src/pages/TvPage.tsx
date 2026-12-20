@@ -201,6 +201,8 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
   const current = data && data.found ? (data.queue?.current_number ?? null) : undefined;
   const calledAt = data && data.found ? (data.queue?.current_called_at ?? null) : null;
   const prevCalledAt = useRef<string | null | undefined>(undefined);
+  const nameRef = useRef<string | null>(null);
+  nameRef.current = data && data.found ? (data.queue?.current_name ?? null) : null;
 
   // "Chamar de novo": mesma senha, horário de chamada novo.
   useEffect(() => {
@@ -212,7 +214,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
     musicRef.current?.duck();
     if (soundOn && callSoundRef.current) {
       playChime(audioRef.current);
-      window.setTimeout(() => speak(speechText(current)), 900);
+      window.setTimeout(() => speak(speechText(current, nameRef.current)), 900);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [calledAt]);
@@ -228,7 +230,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
     musicRef.current?.duck();
     if (soundOn && callSoundRef.current) {
       playChime(audioRef.current);
-      window.setTimeout(() => speak(speechText(current)), 900);
+      window.setTimeout(() => speak(speechText(current, nameRef.current)), 900);
     }
   }, [current, soundOn]);
 
@@ -501,18 +503,27 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
       {calling !== null ? (
         <div
           data-testid="tv-call"
-          className="tv-call fixed inset-0 z-20 flex flex-col items-center justify-center bg-gold-500 text-center text-white"
+          className="tv-call fixed inset-0 z-20 flex items-center justify-center px-[12vw]"
         >
-          <p className="font-display text-[length:calc(var(--u)*8)] uppercase">Senha</p>
-          <p className={`ticket-number tv-call-number !text-white ${callName ? 'text-[length:calc(var(--u)*44)]' : 'text-[length:calc(var(--u)*52)]'}`}>
-            {formatTicketNumber(calling)}
-          </p>
-          {callName ? (
-            <p className="mt-[calc(var(--u)*1)] max-w-[90vw] truncate font-display text-[length:calc(var(--u)*9)] leading-tight" data-testid="tv-call-name">
-              {callName}
-            </p>
-          ) : null}
-          <p className="mt-[calc(var(--u)*3)] font-display text-[length:calc(var(--u)*6.5)] uppercase">Pode vir para a cadeira</p>
+          {/* Poste de barbearia girando dos dois lados */}
+          <span aria-hidden="true" className="barber-pole left-[3vw]" />
+          <span aria-hidden="true" className="barber-pole right-[3vw]" />
+          <div className="ticket-paper tv-call-ticket w-[min(78vw,calc(var(--u)*128))] text-center">
+            <div className="px-[3vw] pb-[calc(var(--u)*2.5)] pt-[calc(var(--u)*4)]">
+              <p className="font-semibold uppercase tracking-wide text-[#5b6476] text-[length:calc(var(--u)*4.4)]">Senha</p>
+              <p className={`ticket-number tv-call-number leading-none ${callName ? 'text-[length:calc(var(--u)*36)]' : 'text-[length:calc(var(--u)*44)]'}`}>
+                {formatTicketNumber(calling)}
+              </p>
+              {callName ? (
+                <p className="mt-[calc(var(--u)*1.5)] truncate font-display text-[length:calc(var(--u)*9)] leading-tight text-[#141a26]" data-testid="tv-call-name">
+                  {callName}
+                </p>
+              ) : null}
+            </div>
+            <div className="ticket-perf px-[3vw] py-[calc(var(--u)*3)]">
+              <p className="font-display uppercase text-gold-600 text-[length:calc(var(--u)*7)] leading-none">Sua vez</p>
+            </div>
+          </div>
         </div>
       ) : null}
 
@@ -569,7 +580,7 @@ function TicketPaper({ q, compact = false }: { q: PublicQueue['queue']; compact?
       </div>
       <div className={`ticket-perf ${compact ? 'px-[1.5vw] py-[calc(var(--u)*1.6)] text-[length:calc(var(--u)*2.6)]' : 'px-[3vw] py-[calc(var(--u)*3)] text-[length:calc(var(--u)*3.4)]'}`}>
         {hasCurrent ? (
-          <p className="font-semibold uppercase text-gold-600">Pode vir para a cadeira</p>
+          <p className="font-semibold uppercase text-gold-600">Sua vez</p>
         ) : waiting > 0 ? (
           <p className="text-[#3a4252]">
             <strong className="text-[#141a26]">{waiting}</strong> {pluralize(waiting, 'pessoa aguardando', 'pessoas aguardando')}

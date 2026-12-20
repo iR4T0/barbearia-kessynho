@@ -12,7 +12,8 @@ export function shouldAnnounce(prev: number | null | undefined, next: number | n
   return next !== prev;
 }
 
-/** Texto falado: "Senha 7. Pode vir para a cadeira." (número por extenso fica a cargo da voz do aparelho). */
-export function speechText(n: number): string {
-  return `Senha ${n}. Pode vir para a cadeira.`;
+/** Texto falado: "Senha 7, Simão. Sua vez." (número por extenso fica a cargo da voz do aparelho). */
+export function speechText(n: number, name?: string | null): string {
+  const who = name?.trim();
+  return who ? `Senha ${n}, ${who}. Sua vez.` : `Senha ${n}. Sua vez.`;
 }

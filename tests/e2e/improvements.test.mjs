@@ -234,13 +234,13 @@ try {
     // Nome de quem foi chamado aparece junto (só o atual)
     await TV.getByTestId('tv-call-name').getByText('Bruno').waitFor(RT);
     // Som: toca o "dim-dom" e fala a senha
-    await TV.waitForFunction(() => window.__spoken.includes('Senha 2. Pode vir para a cadeira.'), null, RT);
+    await TV.waitForFunction(() => window.__spoken.some((t) => t.startsWith('Senha 2') && t.endsWith('Sua vez.')), null, RT);
     if (!(await TV.evaluate(() => window.__chimes)) ) throw new Error('não tocou o aviso');
     await TV.waitForTimeout(600);
     await shot(TV, '56-tv-chamada-tela-cheia');
     await TV.getByTestId('tv-call').waitFor({ state: 'detached', timeout: 12000 });
     eq((await TV.getByTestId('tv-current').innerText()).trim(), '002', 'senha atual na TV');
-    await TV.getByText('Pode vir para a cadeira').waitFor();
+    await TV.getByText('Sua vez', { exact: true }).first().waitFor();
     await shot(TV, '55-tv-chamando');
   });
 

@@ -25,7 +25,8 @@ test('TV: só anuncia quando uma senha NOVA é chamada', () => {
   assert.equal(shouldAnnounce(2, 2), false, 'mesma senha (atualização da tela)');
   assert.equal(shouldAnnounce(2, null), false, 'atendimento terminou, ninguém chamado');
   assert.equal(shouldAnnounce(1, 3), true, 'senha 2 foi pulada');
-  assert.equal(speechText(7), 'Senha 7. Pode vir para a cadeira.');
+  assert.equal(speechText(7), 'Senha 7. Sua vez.');
+  assert.equal(speechText(584, 'Simão'), 'Senha 584, Simão. Sua vez.');
 });
 
 test('histórico mostra a desistência do cliente', () => {

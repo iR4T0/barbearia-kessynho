@@ -116,10 +116,30 @@ html.tv-hide-cursor iframe { pointer-events: none; }
   from { opacity: 0; transform: scale(1.04); }
   to { opacity: 1; transform: none; }
 }
-.tv-call { animation: tv-call-in .35s ease-out both; }
+.tv-call {
+  animation: tv-call-in .35s ease-out both;
+  background: radial-gradient(ellipse at center, #2a1420 0%, var(--color-ink) 70%);
+}
+/* Poste de barbearia: listras vermelho, branco e azul subindo. */
+.barber-pole {
+  position: absolute; top: 8vh; bottom: 8vh; width: 5vw; border-radius: 999px;
+  background: repeating-linear-gradient(-45deg, #d62839 0 3vh, #f6f1e7 3vh 6vh, #24427a 6vh 9vh, #f6f1e7 9vh 12vh);
+  background-size: 100% 16.97vh;
+  box-shadow: inset 0 0 0 .6vh rgba(255,255,255,.25), inset -1.2vw 0 2vw rgba(0,0,0,.35), 0 0 6vh rgba(214,40,57,.35);
+  animation: barber-pole 1.4s linear infinite;
+}
+@keyframes barber-pole { from { background-position: 0 0; } to { background-position: 0 -16.97vh; } }
 @keyframes tv-call-pulse {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.03); }
 }
 .tv-call-number { animation: tv-call-pulse 1.6s ease-in-out .4s 3; }
-@media (prefers-reduced-motion: reduce) { .tv-call, .tv-call-number { animation: none; } }
+@keyframes tv-ticket-in {
+  from { opacity: 0; transform: translateY(-8vh) rotate(-2deg); }
+  to { opacity: 1; transform: none; }
+}
+.tv-call-ticket { animation: tv-ticket-in .45s cubic-bezier(.2,.9,.3,1.2) both; box-shadow: 0 40px 80px -30px rgba(0,0,0,.55); }
+.tv-call .ticket-perf::before, .tv-call .ticket-perf::after { background: var(--color-ink); width: 4vh; height: 4vh; top: -2vh; }
+.tv-call .ticket-perf::before { left: -2vh; }
+.tv-call .ticket-perf::after { right: -2vh; }
+@media (prefers-reduced-motion: reduce) { .tv-call, .tv-call-number, .tv-call-ticket, .barber-pole { animation: none; } }
