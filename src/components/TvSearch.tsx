@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { tvRemote } from '../lib/api';
 import { friendlyMessage } from '../lib/errors';
+import { rememberSearch, useSuggestions } from '../lib/suggest';
 import { searchYoutube, type YoutubeResult } from '../lib/youtube';
 
 const CODE_KEY = 'tv-remote-code';
@@ -38,6 +39,8 @@ export function TvSearch({ slug, radio, onClose, onChanged }: { slug: string; ra
   const [step, setStep] = useState<'checking' | 'code' | 'search'>(code ? 'checking' : 'code');
   const [codeInput, setCodeInput] = useState('');
   const [query, setQuery] = useState('');
+  const [typing, setTyping] = useState(false);
+  const suggestions = useSuggestions(query, typing && step === 'search');
   const [results, setResults] = useState<YoutubeResult[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,15 +86,18 @@ export function TvSearch({ slug, radio, onClose, onChanged }: { slug: string; ra
     }
   }
 
-  async function search(e: FormEvent) {
-    e.preventDefault();
-    const q = query.trim();
+  async function search(e: FormEvent | null, picked?: string) {
+    e?.preventDefault();
+    if (picked) setQuery(picked);
+    setTyping(false);
+    const q = (picked ?? query).trim();
     if (!q || busy) return;
     if (!apiKey) return setError('Falta a chave do YouTube nos Ajustes do painel.');
     setBusy(true);
     setError(null);
     try {
       const list = await searchYoutube(apiKey, q);
+      rememberSearch(q);
       setResults(list);
       if (!list.length) setError('Nada encontrado. Tente outro nome.');
       // Vai direto para o primeiro resultado: é só apertar OK.
@@ -131,6 +137,15 @@ export function TvSearch({ slug, radio, onClose, onChanged }: { slug: string; ra
     const dirs: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: COLS, ArrowUp: -COLS };
     if (!(e.key in dirs)) return;
     if (typing && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return; // anda dentro do texto
+    if (typing && e.key === 'ArrowDown') {
+      const first = box.current?.querySelector<HTMLElement>('[data-sugg]');
+      if (first) {
+        e.preventDefault();
+        e.stopPropagation();
+        first.focus();
+        return;
+      }
+    }
     const items = Array.from(box.current?.querySelectorAll<HTMLElement>('[data-nav]') ?? []);
     const grid = items.filter((el) => el.hasAttribute('data-grid'));
     const i = items.indexOf(target);
@@ -211,7 +226,11 @@ export function TvSearch({ slug, radio, onClose, onChanged }: { slug: string; ra
               data-nav-first
               aria-label="Nome do cantor ou da música"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setTyping(true);
+              }}
+              autoComplete="off"
               placeholder="Nome do cantor ou da música"
               enterKeyHint="search"
               className={input}
@@ -223,6 +242,24 @@ export function TvSearch({ slug, radio, onClose, onChanged }: { slug: string; ra
               Pular música
             </button>
           </form>
+
+          {typing && suggestions.length > 0 ? (
+            <ul className="mt-[calc(var(--u)*1.5)] flex flex-wrap gap-[1vw]" data-testid="tv-suggestions">
+              {suggestions.map((sg) => (
+                <li key={sg}>
+                  <button
+                    type="button"
+                    data-nav
+                    data-sugg
+                    onClick={() => void search(null, sg)}
+                    className={`rounded-full bg-white/10 px-[calc(var(--u)*2.4)] py-[calc(var(--u)*1.2)] text-[length:calc(var(--u)*2.6)] text-cream ${focusRing} focus:bg-white focus:text-ink`}
+                  >
+                    {sg}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
 
           {results && results.length > 0 ? (
             <ul className="mt-[calc(var(--u)*3)] grid min-h-0 flex-1 grid-cols-4 content-start gap-[1.5vw] overflow-y-auto pb-[calc(var(--u)*2)]" data-testid="tv-search-results">

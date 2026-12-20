@@ -552,8 +552,18 @@ try {
     await box.getByLabel('Código da TV').fill(code);
     await TV.keyboard.press('Enter');
     await box.getByLabel('Nome do cantor ou da música').waitFor(RT);
+    // Sugestões enquanto digita (igual ao YouTube): seta para baixo e OK pesquisa a sugestão
+    await TV.context().route('https://suggestqueries.google.com/**', (r) => {
+      const u = new URL(r.request().url());
+      const cb = u.searchParams.get('callback');
+      r.fulfill({ contentType: 'text/javascript', body: `${cb}(${JSON.stringify([u.searchParams.get('q'), [['forró das antigas', 0], ['forró pé de serra', 0]], {}])})` });
+    });
     await TV.keyboard.type('forró');
+    await box.getByTestId('tv-suggestions').getByText('forró das antigas').waitFor(RT);
+    await TV.keyboard.press('ArrowDown');
+    eq(await TV.evaluate(() => document.activeElement?.textContent?.trim()), 'forró das antigas', 'seta para baixo vai para a sugestão');
     await TV.keyboard.press('Enter');
+    eq(await box.getByLabel('Nome do cantor ou da música').inputValue(), 'forró das antigas', 'sugestão vira a pesquisa');
     await box.getByTestId('tv-search-results').getByText('Sertanejo pela TV').waitFor(RT);
     await shot(TV, '62-tv-pesquisar');
     // Foco já está no 1º resultado: seta para a direita e OK toca o 2º

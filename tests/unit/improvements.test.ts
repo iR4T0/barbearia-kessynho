@@ -57,3 +57,11 @@ test('preço: formata e lê como o barbeiro digita', () => {
   assert.equal(parsePrice(''), null);
   assert.ok(Number.isNaN(parsePrice('abc') as number));
 });
+
+test('sugestões do histórico: começo do texto ou de uma palavra, sem acento', async () => {
+  const { historyMatches } = await import('../../src/lib/suggest.ts');
+  const list = ['Zé Neto e Cristiano', 'pagode anos 90', 'Forró das antigas', 'Thiaguinho'];
+  assert.deepEqual(historyMatches('forro', list), ['Forró das antigas']);
+  assert.deepEqual(historyMatches('cris', list), ['Zé Neto e Cristiano']);
+  assert.deepEqual(historyMatches('x', list), []);
+});

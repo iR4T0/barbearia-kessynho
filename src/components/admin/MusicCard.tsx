@@ -1,3 +1,4 @@
+import { rememberSearch, useSuggestions } from '../../lib/suggest';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { adminMusic, getPublicQueue, type MusicAction } from '../../lib/api';
 import { friendlyMessage } from '../../lib/errors';
@@ -14,6 +15,8 @@ export function MusicCard({ shopId, slug, apiKey, onOpenSettings }: { shopId: st
   const toast = useToast();
   const [state, setState] = useState<MusicState | null>(null);
   const [query, setQuery] = useState('');
+  const [typing, setTyping] = useState(false);
+  const suggestions = useSuggestions(query, typing && !!apiKey && !parseYoutube(query));
   const [results, setResults] = useState<YoutubeResult[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -51,9 +54,11 @@ export function MusicCard({ shopId, slug, apiKey, onOpenSettings }: { shopId: st
   const add = (r: YoutubeResult, playNow: boolean) =>
     send(`add-${r.id}-${playNow}`, 'add', { item: { id: r.id, title: r.title, channel: r.channel }, play_now: playNow }, playNow ? 'Tocando na TV. Pode levar uns segundos.' : 'Na fila. Toca quando acabar a que está tocando.');
 
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    const q = query.trim();
+  async function submit(e: FormEvent | null, picked?: string) {
+    e?.preventDefault();
+    if (picked) setQuery(picked);
+    setTyping(false);
+    const q = (picked ?? query).trim();
     if (!q || searching) return;
     const link = parseYoutube(q);
     setSearching(true);
@@ -75,6 +80,7 @@ export function MusicCard({ shopId, slug, apiKey, onOpenSettings }: { shopId: st
       } else {
         if (!apiKey) throw new Error('Para pesquisar pelo nome, coloque a chave do YouTube nos Ajustes. Sem ela, cole o link da música.');
         setResults(await searchYoutube(apiKey, q));
+        rememberSearch(q);
       }
     } catch (err) {
       toast.show(err instanceof Error && !('code' in err) ? err.message : friendlyMessage(err), 'error');
@@ -146,7 +152,7 @@ export function MusicCard({ shopId, slug, apiKey, onOpenSettings }: { shopId: st
         </div>
       ) : null}
 
-      <form onSubmit={submit} className="mt-4 flex gap-2">
+      <form onSubmit={(e) => void submit(e)} className="relative mt-4 flex gap-2">
         <label htmlFor="music-search" className="sr-only">
           Pesquisar no YouTube ou colar link
         </label>
@@ -155,8 +161,26 @@ export function MusicCard({ shopId, slug, apiKey, onOpenSettings }: { shopId: st
           className={inputClass}
           placeholder={apiKey ? 'Pesquisar música ou colar link' : 'Colar link do YouTube'}
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          autoComplete="off"
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setTyping(true);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setTyping(false);
+          }}
         />
+        {typing && suggestions.length > 0 ? (
+          <ul className="absolute inset-x-0 top-full z-10 mt-1 overflow-hidden rounded-xl border border-white/10 bg-graphite-800 shadow-xl" data-testid="music-suggestions">
+            {suggestions.map((sg) => (
+              <li key={sg}>
+                <button type="button" className="block w-full px-3 py-2.5 text-left text-sm text-cream/90 hover:bg-white/8" onClick={() => void submit(null, sg)}>
+                  {sg}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         <Button type="submit" variant="dark" loading={searching} disabled={!query.trim()}>
           {query.trim() && parseYoutube(query) ? 'Adicionar' : 'Buscar'}
         </Button>
