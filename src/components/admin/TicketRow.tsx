@@ -1,6 +1,5 @@
 import { formatStoredPhone, formatTicketNumber, formatTime, whatsappLink } from '../../lib/format';
 import type { AdminTicket } from '../../lib/types';
-import { Button } from '../Button';
 import { SourceBadge, StatusBadge } from '../ui';
 
 interface Props {
@@ -21,8 +20,8 @@ export function TicketRow({ ticket: t, busy, shopName, onSkip, onCancel, onResto
   return (
     <li
       data-testid={`ticket-row-${t.number}`}
-      className={`flex flex-col gap-3 py-3.5 sm:flex-row sm:items-center ${
-        t.status === 'called' || t.status === 'in_service' ? '-mx-3 rounded-xl bg-gold-500/[0.08] px-3' : ''
+      className={`flex flex-col gap-3 py-3 sm:flex-row sm:items-center ${
+        t.status === 'called' || t.status === 'in_service' ? '' : ''
       }`}
     >
       <div className="flex min-w-0 flex-1 items-start gap-3.5">
@@ -57,27 +56,29 @@ export function TicketRow({ ticket: t, busy, shopName, onSkip, onCancel, onResto
       </div>
 
       {live ? (
-        <div className="flex flex-wrap gap-1.5 pl-[calc(3.2ch+0.875rem)] sm:shrink-0 sm:pl-0">
+        <div className="flex flex-wrap gap-x-4 gap-y-1 pl-[calc(3.2ch+0.875rem)] text-sm font-semibold sm:shrink-0 sm:pl-0">
           {t.status === 'waiting' ? (
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => onSkip(t)}>
+            <button type="button" className={act} disabled={busy} onClick={() => onSkip(t)}>
               Pular
-            </Button>
+            </button>
           ) : null}
           {t.status === 'skipped' ? (
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => onRestore(t)} title="Quem não apareceu perdeu a vez: volta para o fim da fila">
+            <button type="button" className={act} disabled={busy} onClick={() => onRestore(t)} title="Quem não apareceu perdeu a vez: volta para o fim da fila">
               Voltar para o fim
-            </Button>
+            </button>
           ) : null}
           {t.status !== 'in_service' && t.status !== 'called' ? (
-            <Button size="sm" variant="ghost" className="!text-danger" disabled={busy} onClick={() => onCancel(t)}>
+            <button type="button" className={`${act} !text-danger`} disabled={busy} onClick={() => onCancel(t)}>
               Cancelar
-            </Button>
+            </button>
           ) : null}
-          <Button size="sm" variant="ghost" onClick={() => onCopyLink(t)}>
+          <button type="button" className={`${act} !text-cream/45`} onClick={() => onCopyLink(t)}>
             Copiar link
-          </Button>
+          </button>
         </div>
       ) : null}
     </li>
   );
 }
+
+const act = 'py-1 text-cream/85 hover:text-cream disabled:opacity-50';

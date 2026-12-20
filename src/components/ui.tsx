@@ -2,7 +2,9 @@ import type { ReactNode } from 'react';
 import type { TicketSource, TicketStatus } from '../lib/types';
 import { STATUS_LABEL } from '../lib/queueLogic';
 
-export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
+export function Card({ children, className = '', flat = false }: { children: ReactNode; className?: string; flat?: boolean }) {
+  // flat: sem caixa (seções dentro das abas do painel)
+  if (flat) return <section className={className}>{children}</section>;
   return <section className={`rounded-[20px] border border-white/[0.06] bg-graphite-800/70 p-5 sm:p-6 ${className}`}>{children}</section>;
 }
 
@@ -68,10 +70,10 @@ export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () =
 }
 
 /** Bolinha colorida + texto curto: o mesmo jeito de mostrar estado em todas as telas. */
-export function StatusDot({ tone, children, testId }: { tone: 'ok' | 'warn' | 'off' | 'accent'; children: ReactNode; testId?: string }) {
+export function StatusDot({ tone, children, testId, small = false }: { tone: 'ok' | 'warn' | 'off' | 'accent'; children: ReactNode; testId?: string; small?: boolean }) {
   const color = { ok: 'bg-ok', warn: 'bg-warn', off: 'bg-cream/30', accent: 'bg-gold-500' }[tone];
   return (
-    <span data-testid={testId} className="inline-flex items-center gap-1.5 text-sm font-semibold text-cream/80">
+    <span data-testid={testId} className={`inline-flex items-center gap-1.5 font-semibold text-cream/80 ${small ? 'text-xs' : 'text-sm'}`}>
       <span className={`size-2 rounded-full ${color}`} aria-hidden="true" />
       {children}
     </span>

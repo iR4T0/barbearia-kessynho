@@ -52,6 +52,13 @@ const rpcFromPage = (page, fn, args, token) =>
   }, [BASE, fn, args, token]);
 
 let admin, A, B, C;
+/** Abas e menu do painel do barbeiro. */
+const tabTo = (page, name) => page.getByRole('tab', { name, exact: true }).click();
+async function menuTo(page, name, role = 'button') {
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Menu' }).getByRole(role, { name: new RegExp('^' + name) }).click();
+}
+
 let tokenA = '', tokenB = '', tokenC = '', tokenD = '';
 
 try {
@@ -325,6 +332,7 @@ try {
   await step('Histórico administrativo registra as ações', async () => {
     await admin.reload();
     await admin.getByTestId('queue-status').getByText('Aberta').waitFor();
+    await tabTo(admin, 'Dia');
     await admin.getByRole('button', { name: /Histórico de ações/ }).click();
     await admin.getByText('Nada registrado ainda.').or(admin.getByText('Senha emitida').first()).waitFor();
     const body = await text(admin);
@@ -335,11 +343,13 @@ try {
 
   await step('ENCERRAR EXPEDIENTE: cancela quem aguardava; clientes veem "Expediente encerrado"', async () => {
     // 002 e 004/005 aguardam: terminar o 002 antes para não haver atendimento em curso
+    await tabTo(admin, 'Fila');
     await admin.getByRole('button', { name: 'Encerrar expediente' }).click();
     await admin.getByRole('button', { name: 'Encerrar agora' }).click();
     await admin.getByTestId('queue-status').getByText('Encerrada').waitFor();
     await C.getByText('Expediente encerrado').first().waitFor(RT);
     await shot(C, '16-cliente-encerrado');
+    await tabTo(admin, 'Dia');
     await admin.getByTestId('day-summary').waitFor();
     eq(await admin.getByTestId('sum-done').innerText(), (await admin.getByTestId('stat-done').innerText()).replace(/\D/g, ''), 'resumo: cortes = atendidos');
     await admin.getByTestId('sum-peak').waitFor();
@@ -374,7 +384,7 @@ try {
   });
 
   await step('Sair do painel volta ao login e /admin passa a exigir login de novo', async () => {
-    await admin.getByRole('button', { name: 'Sair' }).click();
+    await menuTo(admin, 'Sair');
     await admin.waitForURL('**/admin/login');
     await admin.goto(`${BASE}/admin`);
     await admin.waitForURL('**/admin/login');

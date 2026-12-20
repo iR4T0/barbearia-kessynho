@@ -28,18 +28,18 @@ export function HistoryPanel({ shopId, refreshKey }: { shopId: string; refreshKe
   }, [open, shopId, refreshKey]);
 
   return (
-    <Card className="p-0">
+    <Card flat className="border-t border-white/8">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex w-full items-center justify-between rounded-2xl px-5 py-4 text-left font-display text-lg font-semibold text-cream"
+        className="flex w-full items-center justify-between py-4 text-left text-base font-semibold text-cream"
       >
         Histórico de ações
         <span aria-hidden="true" className="text-gold-300">{open ? '−' : '+'}</span>
       </button>
       {open ? (
-        <div className="border-t border-white/8 px-5 pb-4 pt-2">
+        <div className="pb-4">
           {failed ? <p className="py-3 text-sm text-danger">Não foi possível carregar o histórico.</p> : null}
           {!failed && items === null ? <p className="py-3 text-sm text-cream/60">Carregando…</p> : null}
           {items && items.length === 0 ? <p className="py-3 text-sm text-cream/60">Nada registrado ainda.</p> : null}

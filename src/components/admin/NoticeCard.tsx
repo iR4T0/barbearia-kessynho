@@ -28,9 +28,9 @@ export function NoticeCard({
   const unchanged = clean === (notice?.text ?? '');
 
   return (
-    <Card>
+    <Card flat>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-bold text-cream">Recado do dia</h2>
+        <h2 className="text-base font-semibold text-cream">Recado do dia</h2>
         {notice ? (
           <StatusDot testId="notice-status" tone="accent">
             No ar desde {noticeTime(notice)}

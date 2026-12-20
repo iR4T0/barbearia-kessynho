@@ -95,9 +95,9 @@ export function MusicCard({ shopId, slug, apiKey, onOpenSettings }: { shopId: st
   const radio = !!current?.radio && (state?.idx ?? 0) >= queue.length - 1;
 
   return (
-    <Card>
+    <Card flat>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-bold text-cream">Música na TV</h2>
+        <h2 className="text-base font-semibold text-cream">Música na TV</h2>
         {current ? (
           <StatusDot testId="music-status" tone={state?.playing ? 'ok' : 'off'}>
             {state?.playing ? 'Tocando' : 'Pausada'}

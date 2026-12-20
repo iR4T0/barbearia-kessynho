@@ -58,6 +58,13 @@ async function takeTicket(page, name) {
 }
 
 let admin, TV, A, B, C;
+/** Abas e menu do painel do barbeiro. */
+const tabTo = (page, name) => page.getByRole('tab', { name, exact: true }).click();
+async function menuTo(page, name, role = 'button') {
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Menu' }).getByRole(role, { name: new RegExp('^' + name) }).click();
+}
+
 
 try {
   await setTime('2027-01-23 09:00:00-03'); // sábado novo
@@ -71,7 +78,7 @@ try {
     await admin.waitForURL('**/admin');
     await admin.getByRole('button', { name: 'Abrir fila' }).click();
     await admin.getByTestId('queue-status').getByText('Aberta').waitFor();
-    await admin.getByRole('button', { name: 'Colocar na TV' }).click();
+    await menuTo(admin, 'Colocar na TV');
     const addr = (await admin.getByTestId('tv-address').innerText()).trim();
     eq(addr, `${BASE.replace(/^https?:\/\//, '')}/tv`, 'endereço curto da TV');
     eq(await admin.getByRole('dialog').getByRole('link', { name: 'Abrir a tela' }).getAttribute('href'), '/tv', 'link da TV');
@@ -80,7 +87,9 @@ try {
   });
 
   await step('Painel tem o link "QR Code" que abre o cartaz para imprimir', async () => {
+    await admin.getByRole('button', { name: 'Menu', exact: true }).click();
     const href = await admin.getByRole('link', { name: 'QR Code' }).getAttribute('href');
+    await admin.getByRole('button', { name: 'Fechar menu' }).click();
     eq(href, `/b/${SLUG}/qr`, 'link do QR');
     const p = await newPage(desktop);
     await p.goto(`${BASE}${href}`);
@@ -217,8 +226,10 @@ try {
   });
 
   await step('Painel do barbeiro mostra a desistência no histórico e na lista de canceladas', async () => {
+    await tabTo(admin, 'Dia');
     await admin.getByRole('button', { name: /Histórico de ações/ }).click();
     await admin.getByText('Cliente desistiu 001').waitFor(RT);
+    await tabTo(admin, 'Fila');
     await admin.getByRole('tab', { name: /Canceladas/ }).click();
     await admin.getByTestId('ticket-row-1').getByText('Desistência do cliente').waitFor();
     await admin.getByRole('tab', { name: /Em fila/ }).click();
@@ -309,7 +320,7 @@ try {
   });
 
   await step('Ajustes: barbeiro limita as senhas pelo celular e põe o endereço; a página do cliente obedece', async () => {
-    await admin.getByRole('button', { name: 'Ajustes', exact: true }).click();
+    await menuTo(admin, 'Ajustes');
     const dlg = admin.getByRole('dialog');
     await dlg.getByLabel('Limite de senhas pelo celular por dia').waitFor();
     await dlg.getByLabel('Limite de senhas pelo celular por dia').fill('2');
@@ -330,6 +341,7 @@ try {
     await p.context().close();
   });
   await step('Recado do dia: barbeiro publica "Volto às 13h"; aparece na página do cliente e na TV, e some ao apagar', async () => {
+    await tabTo(admin, 'Recado');
     await admin.getByLabel('Recado').fill('Volto às 13h');
     await admin.getByRole('button', { name: 'Publicar recado' }).click();
     await admin.getByText('Recado publicado.').waitFor();
@@ -348,7 +360,7 @@ try {
     await p.context().close();
   });
   await step('Música na TV: link do YouTube nos Ajustes aparece na TV; link errado mostra aviso', async () => {
-    await admin.getByRole('button', { name: 'Ajustes', exact: true }).click();
+    await menuTo(admin, 'Ajustes');
     const dlg = admin.getByRole('dialog');
     await dlg.getByLabel('Música de fundo (link do YouTube)').waitFor();
     await dlg.getByLabel('Música de fundo (link do YouTube)').fill('https://exemplo.com/musica');
@@ -379,11 +391,12 @@ try {
       return r.fulfill({ json: { items: [{ id: 'ccccccccccc', snippet: sn('ccccccccccc', 'Música do Link') }] } });
     });
     // Sem chave: só colar link
+    await tabTo(admin, 'Música');
     await admin.getByLabel('Pesquisar no YouTube ou colar link').fill('samba');
     await admin.getByRole('button', { name: 'Buscar' }).click();
     await admin.getByText('Para pesquisar pelo nome, coloque a chave do YouTube nos Ajustes', { exact: false }).first().waitFor();
     // Coloca a chave nos Ajustes
-    await admin.getByRole('button', { name: 'Ajustes', exact: true }).click();
+    await menuTo(admin, 'Ajustes');
     const dlg = admin.getByRole('dialog');
     // Espera os Ajustes carregarem (senão o valor salvo volta por cima do que foi digitado)
     await admin.waitForFunction((el) => el.value === '2', await dlg.getByLabel('Limite de senhas pelo celular por dia').elementHandle(), RT);
@@ -506,6 +519,7 @@ try {
     await check('sem recado');
     // Recado longo (140 letras, o máximo): precisa caber inteiro na TV
     const longo = 'AVISO Informamos que a barbearia estará fechada do dia 1º ao dia 11. Retornaremos com atendimento normal no dia 12. Obrigado e boas festas!!';
+    await tabTo(admin, 'Recado');
     await admin.getByLabel('Recado').fill(longo.slice(0, 140));
     await admin.getByRole('button', { name: 'Publicar recado' }).click();
     await TV.getByTestId('tv-notice').waitFor({ timeout: 15000 });
@@ -528,6 +542,15 @@ try {
     await admin.getByText('chamada de novo.', { exact: false }).first().waitFor();
     await TV.getByTestId('tv-call').getByText('300').waitFor({ timeout: 15000 });
     await admin.getByTestId('current-card').getByText('chamada 2ª vez').waitFor();
+    {
+      const vp = admin.viewportSize();
+      await admin.setViewportSize({ width: 390, height: 844 });
+      await tabTo(admin, 'Fila');
+      await admin.evaluate(() => window.scrollTo(0, 0));
+      await admin.waitForTimeout(300);
+      await admin.screenshot({ path: `${OUT}/35f-painel-chamando.png` });
+      await admin.setViewportSize(vp);
+    }
   });
 
   await step('Pesquisar música pela TV com o controle: código do painel, setas e OK', async () => {
@@ -537,7 +560,7 @@ try {
       { id: { videoId: 'eeeeeeeeeee' }, snippet: { title: 'Sertanejo pela TV', channelTitle: 'Canal TV', thumbnails: {} } },
     ] } }));
     // O código aparece no painel, em "Colocar na TV"
-    await admin.getByRole('button', { name: 'Colocar na TV' }).click();
+    await menuTo(admin, 'Colocar na TV');
     const code = (await admin.getByTestId('tv-code').innerText()).trim();
     if (!/^\d{6}$/.test(code)) throw new Error(`código da TV estranho: ${code}`);
     await admin.getByRole('dialog').getByRole('button', { name: 'Fechar' }).last().click();
@@ -572,6 +595,7 @@ try {
     await box.waitFor({ state: 'detached', timeout: 8000 });
     await TV.getByTestId('tv-music-title').getByText('Sertanejo pela TV').waitFor({ timeout: 15000 });
     await ytWait(TV, () => window.__ytCalls.some((c) => c.endsWith('playlist:RDeeeeeeeeeee')), RT);
+    await tabTo(admin, 'Música');
     await admin.getByTestId('music-current').getByText('Sertanejo pela TV').waitFor({ timeout: 15000 });
     // O código fica guardado: na próxima vez vai direto para a pesquisa, e Voltar fecha
     await TV.getByTestId('tv-search-open').focus();
@@ -676,14 +700,28 @@ try {
     });
     eq(over.bad.length, 0, `elementos vazando: ${JSON.stringify(over.bad)}`);
     eq(over.scroll <= over.w, true, 'sem rolagem para o lado');
+    await admin.getByRole('button', { name: 'Menu', exact: true }).click();
     const code = (await admin.getByTestId('nav-tv-code').innerText()).replace(/\D/g, '');
+    await admin.getByRole('button', { name: 'Fechar menu' }).click();
     eq(code.length, 6, 'código da TV no atalho');
+    await tabTo(admin, 'Fila');
+    await admin.evaluate(() => window.scrollTo(0, 0));
     await admin.screenshot({ path: `${OUT}/35-painel-celular.png`, fullPage: true });
+    await admin.screenshot({ path: `${OUT}/35a-painel-topo.png` });
+    await admin.getByRole('button', { name: 'Menu', exact: true }).click();
+    await admin.screenshot({ path: `${OUT}/35b-painel-menu.png` });
+    await admin.getByRole('button', { name: 'Fechar menu' }).click();
+    for (const [t, f] of [['Recado', '35c-painel-recado'], ['Música', '35d-painel-musica'], ['Dia', '35e-painel-dia']]) {
+      await tabTo(admin, t);
+      await admin.waitForTimeout(200);
+      await admin.screenshot({ path: `${OUT}/${f}.png`, fullPage: true });
+    }
+    await tabTo(admin, 'Fila');
     await admin.setViewportSize(original);
   });
 
   await step('Tabela de preços: barbeiro cadastra nos Ajustes, aparece na página e o cliente escolhe o serviço', async () => {
-    await admin.getByRole('button', { name: 'Ajustes', exact: true }).click();
+    await menuTo(admin, 'Ajustes');
     const dlg = admin.getByRole('dialog');
     // Espera os Ajustes carregarem antes de apagar o limite (senão o valor salvo volta por cima)
     const limite = dlg.getByLabel('Limite de senhas pelo celular por dia');
@@ -718,6 +756,7 @@ try {
     await p.waitForURL(/\/senha\/[0-9a-f]{64}$/);
     eq((await p.getByTestId('ticket-service').innerText()).trim(), '· Corte + barba', 'serviço na senha');
     const n = (await p.getByTestId('ticket-number').innerText()).trim();
+    await tabTo(admin, 'Fila');
     await admin.getByTestId(`ticket-service-${Number(n)}`).getByText('Corte + barba').waitFor(RT);
     await p.context().close();
   });

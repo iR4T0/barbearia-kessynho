@@ -12,14 +12,14 @@ export function DaySummaryCard({ tickets, timeZone, defaultOpen }: { tickets: Ad
   }, [defaultOpen]);
   const s = summarizeDay(tickets, timeZone);
   return (
-    <Card>
+    <Card flat>
       <button
         type="button"
         className="flex min-h-11 w-full items-center justify-between text-left"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
-        <h2 className="text-lg font-bold text-cream">Resumo do dia</h2>
+        <h2 className="text-base font-semibold text-cream">Resumo do dia</h2>
         <span className="text-sm text-cream/60">{open ? 'Fechar' : `${s.done} ${s.done === 1 ? 'corte' : 'cortes'}`}</span>
       </button>
       {open ? (
