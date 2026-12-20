@@ -262,14 +262,14 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
   if (!mode) return null;
   return (
     <div className={className} data-testid="tv-music">
-      <div className={`relative aspect-video overflow-hidden bg-black ${big ? 'rounded-[2.4vh]' : 'rounded-[1.6vh]'}`}>
+      <div className={`relative aspect-video overflow-hidden bg-black ${big ? 'rounded-[calc(var(--u)*2.4)]' : 'rounded-[calc(var(--u)*1.6)]'}`}>
         {failed ? (
-          <p className="absolute inset-0 grid place-items-center px-[1vw] text-center text-[2vh] text-cream/50">Não foi possível tocar a música.</p>
+          <p className="absolute inset-0 grid place-items-center px-[1vw] text-center text-[length:calc(var(--u)*2)] text-cream/50">Não foi possível tocar a música.</p>
         ) : null}
         <div ref={box} className={`absolute inset-0 ${failed ? 'hidden' : ''}`} />
       </div>
       {current ? (
-        <p className={`mt-[1vh] truncate text-cream/70 ${big ? 'text-[2.8vh]' : 'text-[2.2vh]'}`} data-testid="tv-music-title">
+        <p className={`mt-[calc(var(--u)*1)] truncate text-cream/70 ${big ? 'text-[length:calc(var(--u)*2.8)]' : 'text-[length:calc(var(--u)*2.2)]'}`} data-testid="tv-music-title">
           {music?.playing ? 'Tocando' : 'Pausada'}: <span className="text-cream">{(radio && nowTitle) || current.title}</span>
         </p>
       ) : null}

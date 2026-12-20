@@ -97,8 +97,8 @@ try {
   await step('Tela da TV abre com fila vazia, botão de ativar som e endereço para os clientes', async () => {
     await TV.goto(`${BASE}/tv`);
     await TV.getByTestId('tv-current').waitFor();
-    eq((await TV.getByTestId('tv-current').innerText()).trim(), 'Já vamos chamar', 'sem senha chamada');
-    await TV.getByText('Ninguém aguardando.').waitFor();
+    eq((await TV.getByTestId('tv-current').innerText()).trim().toLowerCase(), 'fila aberta', 'fila vazia');
+    await TV.getByTestId('tv-empty').getByText('Aguardando próximo cliente').waitFor();
     await TV.getByTestId('tv-qr').getByRole('img', { name: /QR Code/ }).waitFor();
     if (!(await text(TV)).includes('Pegue sua senha pelo celular')) throw new Error('falta o endereço para os clientes');
     const okBtn = TV.getByRole('button', { name: /Aperte OK no controle/ });
@@ -107,6 +107,14 @@ try {
     // Controle remoto: qualquer tecla (OK) libera som e tela cheia
     await TV.keyboard.press('Enter');
     await okBtn.waitFor({ state: 'detached' });
+    // Som da chamada: liga/desliga na própria TV e fica guardado
+    const som = TV.getByTestId('tv-sound-toggle');
+    eq(await som.getAttribute('aria-pressed'), 'true', 'som da chamada começa ligado');
+    await som.click();
+    eq(await som.getAttribute('aria-pressed'), 'false', 'desliga o som da chamada');
+    eq(await TV.evaluate(() => localStorage.getItem('tv-call-sound')), 'off', 'guarda a escolha');
+    await som.click();
+    eq(await som.getAttribute('aria-pressed'), 'true', 'liga de novo');
     await shot(TV, '50-tv-vazia');
   });
 
@@ -168,9 +176,13 @@ try {
   });
 
   await step('TV mostra as próximas senhas e quantos aguardam, em tempo real', async () => {
-    await TV.getByText('003').waitFor(RT);
+    await TV.getByTestId('tv-next').getByText('e mais 1').waitFor(RT);
     const t = await text(TV);
+    // Só as duas próximas, a primeira com "A seguir"
     if (!t.includes('001') || !t.includes('002')) throw new Error('faltam próximas senhas');
+    if (t.includes('003')) throw new Error('mostra mais de duas próximas');
+    eq(await TV.getByTestId('tv-next').locator('li').count(), 2, 'duas próximas');
+    await TV.getByTestId('tv-next').locator('li').first().getByText('A seguir').waitFor();
     if (!/3\s+pessoas aguardando/.test(t)) throw new Error('falta "3 pessoas aguardando"');
     if (/Ana|Bruno|Caio/.test(t)) throw new Error('TV não pode mostrar nomes');
   });
@@ -221,10 +233,15 @@ try {
     await setTime('2027-01-23 09:20:00-03');
     await admin.getByRole('button', { name: 'Finalizar atendimento' }).click();
     await admin.getByTestId('no-current').waitFor(RT);
+    // A TV acompanha em tempo real: atendimento finalizado sai da tela
+    await TV.waitForFunction(() => document.querySelector('[data-testid="tv-current"]')?.textContent?.trim() !== '002', null, RT);
     // segundo atendimento de 20 min (a média só é usada com 2+ atendimentos)
     await takeTicket(B, 'Bruno Volta'); // 004 (B já foi atendido e pega outra)
     await admin.getByRole('button', { name: 'Chamar próximo' }).click();
+    await TV.getByTestId('tv-current').getByText('003').waitFor(RT);
     await admin.getByRole('button', { name: 'Iniciar atendimento' }).click();
+    await TV.getByTestId('tv-call').waitFor({ state: 'detached', timeout: 12000 });
+    eq((await TV.getByTestId('tv-current').innerText()).trim(), '003', 'em atendimento continua na TV');
     await admin.getByRole('button', { name: 'Finalizar atendimento' }).waitFor();
     await setTime('2027-01-23 09:40:00-03');
     await admin.getByRole('button', { name: 'Finalizar atendimento' }).click();
@@ -421,6 +438,47 @@ try {
     await shot(admin, '38-admin-musica-fila');
     await admin.getByRole('button', { name: 'Pausar', exact: true }).click();
     await TV.getByTestId('tv-music-title').getByText('Pausada', { exact: false }).waitFor({ timeout: 15000 });
+  });
+  await step('TV em várias resoluções (1080p, 4K, 720p, 4:3, 16:10, ultrawide), com e sem recado: tudo visível, sem rolagem', async () => {
+    const original = TV.viewportSize();
+    const sizes = [[1920, 1080], [3840, 2160], [1280, 720], [1366, 768], [1024, 768], [1440, 900], [2560, 1080]];
+    const check = async (label) => {
+      for (const [w, h] of sizes) {
+        await TV.setViewportSize({ width: w, height: h });
+        await TV.waitForTimeout(350);
+        const problems = await TV.evaluate(() => {
+          const vw = window.innerWidth, vh = window.innerHeight;
+          const out = [];
+          const de = document.documentElement;
+          if (de.scrollHeight > vh + 1 || de.scrollWidth > vw + 1) out.push(`rolagem ${de.scrollWidth}x${de.scrollHeight}`);
+          for (const id of ['tv-qr', 'tv-music', 'tv-current', 'tv-clock', 'tv-sound-toggle', 'tv-next', 'tv-notice']) {
+            const el = document.querySelector(`[data-testid="${id}"]`);
+            if (!el) { if (['tv-qr', 'tv-music', 'tv-current', 'tv-clock'].includes(id)) out.push(`${id} sumiu`); continue; }
+            const b = el.getBoundingClientRect();
+            if (b.left < -1 || b.top < -1 || b.right > vw + 1 || b.bottom > vh + 1) out.push(`${id} cortado (${Math.round(b.right)}x${Math.round(b.bottom)})`);
+          }
+          // Nada dentro da tela pode passar da borda (nem texto encavalado para fora)
+          const main = document.querySelector('main');
+          for (const el of main ? main.querySelectorAll('*') : []) {
+            const b = el.getBoundingClientRect();
+            if (b.width && (b.bottom > vh + 1 || b.right > vw + 1)) { out.push(`passa da borda: ${el.tagName.toLowerCase()} ${String(el.className).slice(0, 60)}`); break; }
+          }
+          return out;
+        });
+        if (problems.length) throw new Error(`${label} ${w}x${h}: ${problems.join(', ')}`);
+        if (label === 'sem recado' && [1920, 3840, 1024].includes(w)) await shot(TV, `60-tv-${w}x${h}`);
+      }
+    };
+    await check('sem recado');
+    await admin.getByLabel('Recado').fill('Hoje fecho às 17h. Obrigado pela preferência!');
+    await admin.getByRole('button', { name: 'Publicar recado' }).click();
+    await TV.getByTestId('tv-notice').waitFor({ timeout: 15000 });
+    await check('com recado');
+    await TV.setViewportSize({ width: 1920, height: 1080 });
+    await shot(TV, '61-tv-com-recado');
+    await admin.getByRole('button', { name: 'Apagar' }).click();
+    await TV.getByTestId('tv-notice').waitFor({ state: 'detached', timeout: 15000 });
+    if (original) await TV.setViewportSize(original);
   });
   await step('Chamar de novo: a TV mostra a mesma senha outra vez em tela cheia', async () => {
     await TV.getByTestId('tv-call').waitFor({ state: 'detached', timeout: 12000 });

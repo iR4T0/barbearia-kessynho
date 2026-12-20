@@ -24,6 +24,15 @@ const STATE_TEXT: Record<Exclude<QueueState, 'open'>, string> = {
 };
 
 const CALL_MS = 7000;
+const CALL_SOUND_KEY = 'tv-call-sound';
+
+function readCallSound() {
+  try {
+    return window.localStorage.getItem(CALL_SOUND_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
 
 interface WakeLockLike {
   release: () => Promise<void>;
@@ -35,6 +44,10 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
   const [calling, setCalling] = useState<number | null>(null);
   const [now, setNow] = useState(() => new Date());
   const [idle, setIdle] = useState(false);
+  // Som da chamada: liga/desliga na própria TV (fica guardado neste aparelho).
+  const [callSound, setCallSound] = useState(() => readCallSound());
+  const callSoundRef = useRef(callSound);
+  callSoundRef.current = callSound;
   const audioRef = useRef<AudioContext | null>(null);
   const wakeRef = useRef<WakeLockLike | null>(null);
   const prevNumber = useRef<number | null | undefined>(undefined);
@@ -50,6 +63,12 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
     subs: shopId ? [{ table: 'queue_public_state', filter: `barbershop_id=eq.${shopId}` }] : [],
     pollMs: 8000,
   });
+
+  // Modo TV: sem barras de rolagem na página inteira.
+  useEffect(() => {
+    document.documentElement.classList.add('tv-mode');
+    return () => document.documentElement.classList.remove('tv-mode');
+  }, []);
 
   // Relógio
   useEffect(() => {
@@ -121,7 +140,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
     if (current == null || prevNumber.current !== current) return; // número novo: o efeito de baixo cuida
     setCalling(current);
     musicRef.current?.duck();
-    if (soundOn) {
+    if (soundOn && callSoundRef.current) {
       playChime(audioRef.current);
       window.setTimeout(() => speak(speechText(current)), 900);
     }
@@ -137,7 +156,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
 
     setCalling(current);
     musicRef.current?.duck();
-    if (soundOn) {
+    if (soundOn && callSoundRef.current) {
       playChime(audioRef.current);
       window.setTimeout(() => speak(speechText(current)), 900);
     }
@@ -173,6 +192,17 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
     setSoundOn(true);
   }
 
+  function toggleCallSound() {
+    const on = !callSound;
+    setCallSound(on);
+    try {
+      window.localStorage.setItem(CALL_SOUND_KEY, on ? 'on' : 'off');
+    } catch {
+      /* sem armazenamento: vale só até recarregar */
+    }
+    if (on) playChime(audioRef.current);
+  }
+
   /** Música acabou: pede a próxima. Se o banco recusar (tocou menos de 15 s), tenta de novo em seguida. */
   function musicEnded(version: number) {
     tvMusicAdvance(slug, version)
@@ -187,17 +217,18 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
   }
 
   if (!data) {
-    return <Screen><p className="m-auto text-[4vh] text-cream/60">Carregando…</p></Screen>;
+    return <Screen><p className="m-auto text-[length:calc(var(--u)*4)] text-cream/60">Carregando…</p></Screen>;
   }
   if (!data.found) {
-    return <Screen><p className="m-auto text-[4vh] text-cream/70">Barbearia não encontrada. Confira o endereço.</p></Screen>;
+    return <Screen><p className="m-auto text-[length:calc(var(--u)*4)] text-cream/70">Barbearia não encontrada. Confira o endereço.</p></Screen>;
   }
 
   const q = data.queue;
   const musicState = data.tv?.music ?? null;
   const music = (musicState && musicState.queue.length > 0) || data.tv?.youtube ? true : false;
-  // Menos linhas de "Próximas" quando a música e o recado ocupam espaço.
-  const maxNext = music ? (data.notice?.text ? 2 : 3) : 4;
+  // As duas próximas: a primeira com "A seguir".
+  const maxNext = 2;
+  const hasCurrent = q?.current_number != null;
   const next = (q?.next_numbers ?? []).slice(0, maxNext);
   const more = q ? Math.max(q.waiting_count - next.length, 0) : 0;
   const clientUrl = `${window.location.origin}${clientPath}`;
@@ -205,25 +236,47 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
   const time = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
   const showQueue = data.state === 'open' || (data.state === 'paused' && q?.current_number != null);
   const takingOnline = data.state === 'open' && !data.online?.closed_reason;
+  const notice = data.notice?.text ? (
+    <aside
+      role="status"
+      data-testid="tv-notice"
+      className={`flex shrink-0 items-baseline gap-[2vw] rounded-[calc(var(--u)*2.4)] border-l-[length:calc(var(--u)*1)] border-gold-500 bg-graphite-700 px-[2.5vw] py-[calc(var(--u)*2.2)] ${music ? '' : 'mt-[calc(var(--u)*3)]'}`}
+    >
+      <span className="shrink-0 text-[length:calc(var(--u)*2.8)] font-semibold text-gold-300">Recado</span>
+      <span className="min-w-0 font-display text-[length:calc(var(--u)*4.2)] leading-tight text-cream">{data.notice.text}</span>
+    </aside>
+  ) : null;
 
   return (
     <Screen hideCursor={idle}>
       {/* Topo */}
-      <header className="flex items-center justify-between gap-[2vw]">
-        <div className="flex items-center gap-[1.2vw]">
-          <img src={data.shop.logo_url ?? '/logo.svg'} alt="" className="size-[6.5vh] rounded-full" />
-          <h1 className="font-display text-[3.8vh] text-cream">{data.shop.name}</h1>
+      <header className="flex shrink-0 items-center justify-between gap-[2vw]">
+        <div className="flex min-w-0 items-center gap-[1.2vw]">
+          <img src={data.shop.logo_url ?? '/logo.svg'} alt="" className="size-[calc(var(--u)*6.5)] shrink-0 rounded-full" />
+          <h1 className="truncate font-display text-[length:calc(var(--u)*3.8)] text-cream">{data.shop.name}</h1>
         </div>
-        <div className="flex items-center gap-[1vw]">
-          {!live ? <span className="text-[2.2vh] text-cream/50">reconectando…</span> : null}
-          <span className="font-display text-[4.6vh] tabular-nums text-cream" data-testid="tv-clock">{time}</span>
+        <div className="flex shrink-0 items-center gap-[1.6vw]">
+          {!live ? <span className="text-[length:calc(var(--u)*2.2)] text-cream/50">reconectando…</span> : null}
+          {soundOn ? (
+            <button
+              type="button"
+              data-testid="tv-sound-toggle"
+              aria-pressed={callSound}
+              onClick={toggleCallSound}
+              className="flex items-center gap-[0.6vw] rounded-full bg-white/[0.06] px-[1.2vw] py-[calc(var(--u)*0.8)] text-[length:calc(var(--u)*2.2)] font-semibold text-cream/75 focus-visible:outline-[length:calc(var(--u)*0.4)] focus-visible:outline-offset-[calc(var(--u)*0.4)] focus-visible:outline-gold-500"
+            >
+              <span className={`size-[calc(var(--u)*1.2)] rounded-full ${callSound ? 'bg-ok' : 'bg-cream/30'}`} aria-hidden="true" />
+              {callSound ? 'Som da chamada ligado' : 'Som da chamada desligado'}
+            </button>
+          ) : null}
+          <span className="font-display text-[length:calc(var(--u)*4.6)] tabular-nums text-cream" data-testid="tv-clock">{time}</span>
         </div>
       </header>
 
       {music ? (
         // Com música: o vídeo grande na tela e a senha ao lado.
-        <div className="mt-[3vh] grid min-h-0 flex-1 grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)] gap-[2.5vw]" data-testid="tv-video-layout">
-          <div className="flex min-h-0 items-start justify-center">
+        <div className="mt-[calc(var(--u)*3)] grid min-h-0 flex-1 grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)] gap-[2.5vw]" data-testid="tv-video-layout">
+          <div className="flex min-h-0 flex-col gap-[calc(var(--u)*2.4)]">
             <TvMusic
               ref={musicRef}
               url={data.tv?.youtube}
@@ -231,171 +284,42 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
               onEnded={musicEnded}
               unlocked={soundOn}
               big
-              className={data.notice?.text ? 'w-[min(100%,112vh)]' : 'w-[min(100%,132vh)]'}
+              className={`w-full ${data.notice?.text ? 'max-w-[calc(var(--u)*112)]' : 'max-w-[calc(var(--u)*136)]'}`}
             />
+            {notice}
           </div>
-          <section className="flex min-h-0 flex-col gap-[2vh]">
+          <section className="flex min-h-0 flex-col gap-[calc(var(--u)*2.2)]">
             {showQueue ? (
               <>
-                <div aria-live="assertive" className="ticket-paper flex flex-col text-center">
-                  <div className="flex flex-col items-center justify-center px-[1.5vw] pt-[2vh]">
-                    {q?.current_number != null ? (
-                      <>
-                        <p className="text-[2.8vh] font-semibold text-[#5b6476]">Senha</p>
-                        <p className="ticket-number text-[min(19vh,10vw)]" data-testid="tv-current">
-                          {formatTicketNumber(q.current_number)}
-                        </p>
-                      </>
-                    ) : (
-                      <p className="py-[2vh] font-display text-[4.6vh] leading-tight text-[#141a26]" data-testid="tv-current">
-                        Já vamos chamar
-                      </p>
-                    )}
-                  </div>
-                  <div className="ticket-perf px-[1.5vw] py-[1.6vh] text-[2.6vh]">
-                    {q?.current_number != null ? (
-                      <p className="font-semibold text-gold-600">Pode vir para a cadeira</p>
-                    ) : q && q.waiting_count > 0 ? (
-                      <p className="text-[#3a4252]">
-                        <strong className="text-[#141a26]">{q.waiting_count}</strong>{' '}
-                        {pluralize(q.waiting_count, 'pessoa aguardando', 'pessoas aguardando')}
-                      </p>
-                    ) : (
-                      <p className="text-[#3a4252]">Fila aberta</p>
-                    )}
-                  </div>
-                </div>
-                <div>
-                  <h2 className="text-[2.4vh] font-semibold text-cream/60">Próximas</h2>
-                  {next.length > 0 ? (
-                    <ol className="mt-[0.6vh]">
-                      {next.map((n, i) => (
-                        <li
-                          key={n}
-                          className={`flex items-center justify-between border-b border-white/10 py-[0.9vh] font-display tabular-nums ${
-                            i === 0 ? 'text-[6vh] text-cream' : 'text-[4.2vh] text-cream/65'
-                          }`}
-                        >
-                          <span className="leading-none">{formatTicketNumber(n)}</span>
-                          {i === 0 ? (
-                            <span className="rounded-full bg-gold-500 px-[1vw] py-[0.4vh] font-sans text-[2vh] font-semibold text-white">a seguir</span>
-                          ) : null}
-                        </li>
-                      ))}
-                    </ol>
-                  ) : (
-                    <p className="mt-[1vh] text-[2.8vh] text-cream/55">Ninguém aguardando.</p>
-                  )}
-                  {more > 0 ? <p className="mt-[1vh] text-[2.4vh] text-cream/55">e mais {more}</p> : null}
-                </div>
-                {takingOnline ? (
-                  <div className="mt-auto">
-                    <QrBlock url={clientUrl} short={clientShort} wait={q?.estimated_wait_minutes ?? null} compact />
-                  </div>
-                ) : null}
+                <TicketPaper q={q} compact />
+                <NextList next={next} more={more} emptyText={hasCurrent ? 'Aguardando próximo cliente' : null} compact />
               </>
             ) : (
-              <div className="flex flex-1 flex-col justify-center gap-[2vh]">
-                <p className="font-display text-[5vh] leading-tight text-cream" data-testid="tv-state">
-                  {STATE_TEXT[data.state as Exclude<QueueState, 'open'>]}
-                </p>
-                {data.state === 'paused' && q ? (
-                  <p className="text-[3vh] text-cream/65">
-                    {q.waiting_count} {pluralize(q.waiting_count, 'pessoa aguardando', 'pessoas aguardando')}
-                  </p>
-                ) : null}
-              </div>
+              <StateText state={data.state} q={q} compact />
             )}
+            <div className="mt-auto">
+              <QrBlock url={clientUrl} short={clientShort} wait={takingOnline ? (q?.estimated_wait_minutes ?? null) : null} taking={takingOnline} compact />
+            </div>
           </section>
         </div>
       ) : showQueue ? (
-        <div className="mt-[3.5vh] grid min-h-0 flex-1 grid-cols-[1.5fr_1fr] gap-[3vw]">
-          {/* Senha chamada */}
-          <section aria-live="assertive" className="ticket-paper flex min-h-0 flex-col text-center">
-            <div className="flex flex-1 flex-col items-center justify-center px-[3vw]">
-              {q?.current_number != null ? (
-                <>
-                  <p className="text-[3.6vh] font-semibold text-[#5b6476]">Senha</p>
-                  <p className="ticket-number text-[min(38vh,22vw)]" data-testid="tv-current">
-                    {formatTicketNumber(q.current_number)}
-                  </p>
-                </>
-              ) : (
-                <p className="font-display text-[7vh] leading-tight text-[#141a26]" data-testid="tv-current">
-                  Já vamos chamar
-                </p>
-              )}
-            </div>
-            <div className="ticket-perf px-[3vw] py-[3vh] text-[3.4vh]">
-              {q?.current_number != null ? (
-                <p className="font-semibold text-gold-600">Pode vir para a cadeira</p>
-              ) : q && q.waiting_count > 0 ? (
-                <p className="text-[#3a4252]">
-                  <strong className="text-[#141a26]">{q.waiting_count}</strong>{' '}
-                  {pluralize(q.waiting_count, 'pessoa aguardando', 'pessoas aguardando')}
-                </p>
-              ) : (
-                <p className="text-[#3a4252]">Fila aberta</p>
-              )}
-            </div>
-          </section>
-
-          {/* Próximas + QR */}
+        <div className="mt-[calc(var(--u)*3.5)] grid min-h-0 flex-1 grid-cols-[1.5fr_1fr] gap-[3vw]">
+          <TicketPaper q={q} />
           <section className="flex min-h-0 flex-col">
-            <h2 className="text-[3vh] font-semibold text-cream/60">Próximas</h2>
-            {next.length > 0 ? (
-              <ol className="mt-[1vh]">
-                {next.map((n, i) => (
-                  <li
-                    key={n}
-                    className={`flex items-center justify-between border-b border-white/10 py-[1.4vh] font-display tabular-nums ${
-                      i === 0 ? 'text-[9vh] text-cream' : 'text-[6vh] text-cream/65'
-                    }`}
-                  >
-                    <span className="leading-none">{formatTicketNumber(n)}</span>
-                    {i === 0 ? (
-                      <span className="rounded-full bg-gold-500 px-[1.2vw] py-[0.6vh] font-sans text-[2.4vh] font-semibold text-white">
-                        a seguir
-                      </span>
-                    ) : null}
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p className="mt-[2vh] text-[3.4vh] text-cream/55">Ninguém aguardando.</p>
-            )}
-            {more > 0 ? <p className="mt-[1.5vh] text-[2.8vh] text-cream/55">e mais {more}</p> : null}
-
-            <div className="mt-auto flex flex-col gap-[2vh] pt-[2vh]">
-              {takingOnline ? (
-                <QrBlock url={clientUrl} short={clientShort} wait={q?.estimated_wait_minutes ?? null} />
-              ) : null}
+            <NextList next={next} more={more} emptyText={hasCurrent ? 'Aguardando próximo cliente' : null} />
+            <div className="mt-auto pt-[calc(var(--u)*2)]">
+              <QrBlock url={clientUrl} short={clientShort} wait={takingOnline ? (q?.estimated_wait_minutes ?? null) : null} taking={takingOnline} />
             </div>
           </section>
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-[5vh] text-center">
-          <p className="font-display max-w-[80vw] text-[8vh] leading-tight text-cream" data-testid="tv-state">
-            {STATE_TEXT[data.state as Exclude<QueueState, 'open'>]}
-          </p>
-          {data.state === 'paused' && q ? (
-            <p className="text-[3.6vh] text-cream/65">
-              {q.waiting_count} {pluralize(q.waiting_count, 'pessoa aguardando', 'pessoas aguardando')}
-            </p>
-          ) : null}
+        <div className="mt-[calc(var(--u)*3.5)] grid min-h-0 flex-1 grid-cols-[1.5fr_1fr] items-center gap-[3vw]">
+          <StateText state={data.state} q={q} />
+          <QrBlock url={clientUrl} short={clientShort} wait={null} taking={false} />
         </div>
       )}
 
-      {data.notice?.text ? (
-        <aside
-          role="status"
-          data-testid="tv-notice"
-          className="mt-[3vh] flex items-baseline gap-[2vw] rounded-[2.4vh] border-l-[1vh] border-gold-500 bg-graphite-700 px-[2.5vw] py-[2.2vh]"
-        >
-          <span className="shrink-0 text-[2.8vh] font-semibold text-gold-300">Recado</span>
-          <span className="font-display text-[4.6vh] leading-tight text-cream">{data.notice.text}</span>
-        </aside>
-      ) : null}
+      {!music ? notice : null}
 
       {/* Chamada: número na tela inteira por alguns segundos */}
       {calling !== null ? (
@@ -403,9 +327,9 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
           data-testid="tv-call"
           className="tv-call fixed inset-0 z-20 flex flex-col items-center justify-center bg-gold-500 text-center text-white"
         >
-          <p className="font-display text-[8vh]">Senha</p>
-          <p className="ticket-number text-[min(52vh,38vw)] !text-white">{formatTicketNumber(calling)}</p>
-          <p className="mt-[2vh] font-display text-[6vh]">Pode vir para a cadeira</p>
+          <p className="font-display text-[length:calc(var(--u)*8)] uppercase">Senha</p>
+          <p className="ticket-number tv-call-number text-[length:calc(var(--u)*52)] !text-white">{formatTicketNumber(calling)}</p>
+          <p className="mt-[calc(var(--u)*3)] font-display text-[length:calc(var(--u)*6.5)] uppercase">Pode vir para a cadeira</p>
         </div>
       ) : null}
 
@@ -414,7 +338,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
           type="button"
           autoFocus
           onClick={enableSound}
-          className="fixed bottom-[4vh] left-1/2 z-30 -translate-x-1/2 rounded-[2vh] bg-white px-[2.5vw] py-[2vh] text-[2.8vh] font-semibold text-ink shadow-2xl focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-gold-500"
+          className="fixed bottom-[calc(var(--u)*4)] left-1/2 z-30 -translate-x-1/2 rounded-[calc(var(--u)*2)] bg-white px-[2.5vw] py-[calc(var(--u)*2)] text-[length:calc(var(--u)*2.8)] font-semibold text-ink shadow-2xl focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-gold-500"
         >
           Aperte OK no controle para ativar o som e a tela cheia
         </button>
@@ -423,15 +347,109 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
   );
 }
 
-function QrBlock({ url, short, wait, compact = false }: { url: string; short: string; wait: number | null; compact?: boolean }) {
+/** Papel da senha: a chamada agora, ou "Fila aberta" quando ninguém foi chamado. */
+function TicketPaper({ q, compact = false }: { q: PublicQueue['queue']; compact?: boolean }) {
+  const hasCurrent = q?.current_number != null;
+  const waiting = q?.waiting_count ?? 0;
   return (
-    <div className={`flex items-center rounded-[2.4vh] bg-graphite-700 ${compact ? 'gap-[1.2vw] p-[1.4vh]' : 'gap-[1.6vw] p-[2vh]'}`} data-testid="tv-qr">
-      <QrCode value={url} className={`${compact ? 'size-[13vh]' : 'size-[17vh]'} shrink-0 rounded-[1.2vh]`} title="QR Code para pegar senha pelo celular" />
+    <section aria-live="assertive" className={`ticket-paper flex min-h-0 flex-col text-center ${compact ? '' : 'h-full'}`}>
+      <div className={`flex flex-1 flex-col items-center justify-center ${compact ? 'px-[1.5vw] pt-[calc(var(--u)*2)] pb-[calc(var(--u)*1)]' : 'px-[3vw]'}`}>
+        {hasCurrent ? (
+          <>
+            <p className={`font-semibold text-[#5b6476] ${compact ? 'text-[length:calc(var(--u)*2.8)]' : 'text-[length:calc(var(--u)*3.6)]'}`}>Senha</p>
+            <p className={`ticket-number ${compact ? 'text-[length:calc(var(--u)*19)]' : 'text-[length:calc(var(--u)*38)]'}`} data-testid="tv-current">
+              {formatTicketNumber(q!.current_number as number)}
+            </p>
+          </>
+        ) : waiting === 0 ? (
+          <>
+            <p className={`font-display uppercase leading-tight text-[#141a26] ${compact ? 'text-[length:calc(var(--u)*5.4)]' : 'text-[length:calc(var(--u)*9)]'}`} data-testid="tv-current">
+              Fila aberta
+            </p>
+            <p className={`mt-[calc(var(--u)*1)] text-[#3a4252] ${compact ? 'text-[length:calc(var(--u)*2.6)]' : 'text-[length:calc(var(--u)*3.6)]'}`} data-testid="tv-empty">
+              Aguardando próximo cliente
+            </p>
+          </>
+        ) : (
+          <p className={`font-display leading-tight text-[#141a26] ${compact ? 'py-[calc(var(--u)*1)] text-[length:calc(var(--u)*4.6)]' : 'text-[length:calc(var(--u)*7)]'}`} data-testid="tv-current">
+            Já vamos chamar
+          </p>
+        )}
+      </div>
+      <div className={`ticket-perf ${compact ? 'px-[1.5vw] py-[calc(var(--u)*1.6)] text-[length:calc(var(--u)*2.6)]' : 'px-[3vw] py-[calc(var(--u)*3)] text-[length:calc(var(--u)*3.4)]'}`}>
+        {hasCurrent ? (
+          <p className="font-semibold uppercase text-gold-600">Pode vir para a cadeira</p>
+        ) : waiting > 0 ? (
+          <p className="text-[#3a4252]">
+            <strong className="text-[#141a26]">{waiting}</strong> {pluralize(waiting, 'pessoa aguardando', 'pessoas aguardando')}
+          </p>
+        ) : (
+          <p className="text-[#3a4252]">Pegue sua senha pelo QR Code</p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** As próximas senhas: a primeira com "A seguir". */
+function NextList({ next, more, emptyText, compact = false }: { next: number[]; more: number; emptyText: string | null; compact?: boolean }) {
+  if (next.length === 0 && !emptyText) return null;
+  return (
+    <div data-testid="tv-next">
+      <h2 className={`font-semibold text-cream/60 ${compact ? 'text-[length:calc(var(--u)*2.4)]' : 'text-[length:calc(var(--u)*3)]'}`}>Próximas</h2>
+      {next.length > 0 ? (
+        <ol className={compact ? 'mt-[calc(var(--u)*0.6)]' : 'mt-[calc(var(--u)*1)]'}>
+          {next.map((n, i) => (
+            <li
+              key={n}
+              className={`flex items-center justify-between border-b border-white/10 font-display tabular-nums ${compact ? 'py-[calc(var(--u)*0.9)]' : 'py-[calc(var(--u)*1.4)]'} ${
+                i === 0 ? `${compact ? 'text-[length:calc(var(--u)*6.5)]' : 'text-[length:calc(var(--u)*10)]'} text-cream` : `${compact ? 'text-[length:calc(var(--u)*4.4)]' : 'text-[length:calc(var(--u)*6.5)]'} text-cream/65`
+              }`}
+            >
+              <span className="leading-none">{formatTicketNumber(n)}</span>
+              {i === 0 ? (
+                <span className={`rounded-full bg-gold-500 font-sans font-bold uppercase text-white ${compact ? 'px-[1vw] py-[calc(var(--u)*0.5)] text-[length:calc(var(--u)*2)]' : 'px-[1.2vw] py-[calc(var(--u)*0.6)] text-[length:calc(var(--u)*2.4)]'}`}>
+                  A seguir
+                </span>
+              ) : null}
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className={`text-cream/55 ${compact ? 'mt-[calc(var(--u)*1)] text-[length:calc(var(--u)*2.8)]' : 'mt-[calc(var(--u)*2)] text-[length:calc(var(--u)*3.4)]'}`}>{emptyText}</p>
+      )}
+      {more > 0 ? <p className={`text-cream/55 ${compact ? 'mt-[calc(var(--u)*1)] text-[length:calc(var(--u)*2.4)]' : 'mt-[calc(var(--u)*1.5)] text-[length:calc(var(--u)*2.8)]'}`}>e mais {more}</p> : null}
+    </div>
+  );
+}
+
+/** Fila pausada, encerrada ou ainda não aberta. */
+function StateText({ state, q, compact = false }: { state: QueueState; q: PublicQueue['queue']; compact?: boolean }) {
+  return (
+    <div className={`flex flex-col justify-center gap-[calc(var(--u)*2)] ${compact ? 'flex-1' : 'text-center'}`}>
+      <p className={`font-display leading-tight text-cream ${compact ? 'text-[length:calc(var(--u)*5)]' : 'text-[length:calc(var(--u)*8)]'}`} data-testid="tv-state">
+        {STATE_TEXT[state as Exclude<QueueState, 'open'>]}
+      </p>
+      {state === 'paused' && q ? (
+        <p className={`text-cream/65 ${compact ? 'text-[length:calc(var(--u)*3)]' : 'text-[length:calc(var(--u)*3.6)]'}`}>
+          {q.waiting_count} {pluralize(q.waiting_count, 'pessoa aguardando', 'pessoas aguardando')}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function QrBlock({ url, short, wait, taking, compact = false }: { url: string; short: string; wait: number | null; taking: boolean; compact?: boolean }) {
+  return (
+    <div className={`flex items-center rounded-[calc(var(--u)*2.4)] bg-graphite-700 ${compact ? 'gap-[1.2vw] p-[calc(var(--u)*1.6)]' : 'gap-[1.6vw] p-[calc(var(--u)*2)]'}`} data-testid="tv-qr">
+      <QrCode value={url} className={`${compact ? 'size-[calc(var(--u)*20)]' : 'size-[calc(var(--u)*22)]'} shrink-0 rounded-[calc(var(--u)*1.2)]`} title="QR Code para pegar senha pelo celular" />
       <div className="min-w-0">
-        <p className={`font-display leading-tight text-cream ${compact ? 'text-[2.8vh]' : 'text-[3.4vh]'}`}>Pegue sua senha pelo celular</p>
-        <p className="mt-[0.8vh] truncate text-[2.4vh] text-cream/60">{short}</p>
+        <p className={`font-display leading-tight text-cream ${compact ? 'text-[length:calc(var(--u)*2.8)]' : 'text-[length:calc(var(--u)*3.4)]'}`}>
+          {taking ? 'Pegue sua senha pelo celular' : 'Acompanhe a fila pelo celular'}
+        </p>
+        <p className={`mt-[calc(var(--u)*0.8)] break-all text-cream/60 ${compact ? 'text-[length:calc(var(--u)*2)]' : 'text-[length:calc(var(--u)*2.4)]'}`}>{short}</p>
         {wait != null && wait > 0 ? (
-          <p className="mt-[0.8vh] text-[2.4vh] text-cream/60">
+          <p className={`mt-[calc(var(--u)*0.8)] text-cream/60 ${compact ? 'text-[length:calc(var(--u)*2)]' : 'text-[length:calc(var(--u)*2.4)]'}`}>
             Espera agora: <strong className="text-gold-300">{formatWait(wait)}</strong>
           </p>
         ) : null}
@@ -442,7 +460,7 @@ function QrBlock({ url, short, wait, compact = false }: { url: string; short: st
 
 function Screen({ children, hideCursor = false }: { children: ReactNode; hideCursor?: boolean }) {
   return (
-    <main className={`tv-screen flex w-full flex-col overflow-hidden px-[3.5vw] py-[3.5vh] ${hideCursor ? 'tv-hide-cursor' : ''}`}>
+    <main className={`tv-screen flex w-full flex-col overflow-hidden px-[3.5vw] py-[calc(var(--u)*3.5)] ${hideCursor ? 'tv-hide-cursor' : ''}`}>
       {children}
     </main>
   );
