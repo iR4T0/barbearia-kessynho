@@ -340,14 +340,22 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
   const showQueue = data.state === 'open' || (data.state === 'paused' && q?.current_number != null);
   const takingOnline = data.state === 'open' && !data.online?.closed_reason;
   const callName = calling !== null && q?.current_number === calling ? (q?.current_name ?? null) : null;
-  const notice = data.notice?.text ? (
+  // Recado: quanto mais longo, menor a letra, para caber inteiro (até 140 letras).
+  const noticeText = data.notice?.text ?? '';
+  const noticeSize = noticeText.length <= 40 ? 4.2 : noticeText.length <= 80 ? 3.2 : 2.6;
+  const notice = noticeText ? (
     <aside
       role="status"
       data-testid="tv-notice"
-      className={`flex shrink-0 items-baseline gap-[2vw] rounded-[calc(var(--u)*2.4)] border-l-[length:calc(var(--u)*1)] border-gold-500 bg-graphite-700 px-[2.5vw] py-[calc(var(--u)*2.2)] ${music ? '' : 'mt-[calc(var(--u)*3)]'}`}
+      className={`shrink-0 overflow-hidden rounded-[calc(var(--u)*2.4)] border-l-[length:calc(var(--u)*1)] border-gold-500 bg-graphite-700 px-[2.5vw] py-[calc(var(--u)*1.8)] ${music ? '' : 'mt-[calc(var(--u)*3)]'}`}
     >
-      <span className="shrink-0 text-[length:calc(var(--u)*2.8)] font-semibold text-gold-300">Recado</span>
-      <span className="min-w-0 font-display text-[length:calc(var(--u)*4.2)] leading-tight text-cream">{data.notice.text}</span>
+      <span className="block text-[length:calc(var(--u)*2.2)] font-semibold uppercase tracking-wide text-gold-300">Recado</span>
+      <span
+        className="mt-[calc(var(--u)*0.6)] block font-display leading-snug text-cream"
+        style={{ fontSize: `calc(var(--u) * ${noticeSize})`, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
+      >
+        {noticeText}
+      </span>
     </aside>
   ) : null;
 
@@ -427,12 +435,12 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
               onEnded={musicEnded}
               unlocked={soundOn}
               big
-              className={`w-full ${data.notice?.text ? 'max-w-[calc(var(--u)*112)]' : 'max-w-[calc(var(--u)*136)]'}`}
+              className={`w-full ${!noticeText ? 'max-w-[calc(var(--u)*136)]' : noticeText.length > 80 ? 'max-w-[calc(var(--u)*104)]' : 'max-w-[calc(var(--u)*112)]'}`}
             />
             {!hasMusic ? (
               <div
                 data-testid="tv-music-empty"
-                className={`grid aspect-video w-full place-items-center rounded-[calc(var(--u)*2.4)] bg-black/40 px-[3vw] text-center ${data.notice?.text ? 'max-w-[calc(var(--u)*112)]' : 'max-w-[calc(var(--u)*136)]'}`}
+                className={`grid aspect-video w-full place-items-center rounded-[calc(var(--u)*2.4)] bg-black/40 px-[3vw] text-center ${!noticeText ? 'max-w-[calc(var(--u)*136)]' : noticeText.length > 80 ? 'max-w-[calc(var(--u)*104)]' : 'max-w-[calc(var(--u)*112)]'}`}
               >
                 <div>
                   <p className="font-display text-[length:calc(var(--u)*4.4)] text-cream">Música na TV</p>
@@ -448,7 +456,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
             {showQueue ? (
               <>
                 <TicketPaper q={q} compact />
-                <NextList next={next} more={more} emptyText={hasCurrent ? 'Aguardando próximo cliente' : null} compact />
+                <NextList next={next} more={more} emptyText={hasCurrent ? 'Ninguém esperando' : null} compact />
               </>
             ) : (
               <StateText state={data.state} q={q} compact />
@@ -462,7 +470,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
         <div className="mt-[calc(var(--u)*3.5)] grid min-h-0 flex-1 grid-cols-[1.5fr_1fr] gap-[3vw]">
           <TicketPaper q={q} />
           <section className="flex min-h-0 flex-col">
-            <NextList next={next} more={more} emptyText={hasCurrent ? 'Aguardando próximo cliente' : null} />
+            <NextList next={next} more={more} emptyText={hasCurrent ? 'Ninguém esperando' : null} />
             <div className="mt-auto pt-[calc(var(--u)*2)]">
               <QrBlock url={clientUrl} short={clientShort} wait={takingOnline ? (q?.estimated_wait_minutes ?? null) : null} taking={takingOnline} />
             </div>
@@ -630,10 +638,10 @@ function QrBlock({ url, short, wait, taking, compact = false }: { url: string; s
         <p className={`font-display leading-tight text-cream ${compact ? 'text-[length:calc(var(--u)*2.8)]' : 'text-[length:calc(var(--u)*3.4)]'}`}>
           {taking ? 'Pegue sua senha pelo celular' : 'Acompanhe a fila pelo celular'}
         </p>
-        <p className={`mt-[calc(var(--u)*0.8)] break-all text-cream/60 ${compact ? 'text-[length:calc(var(--u)*2)]' : 'text-[length:calc(var(--u)*2.4)]'}`}>{short}</p>
+        <p className={`mt-[calc(var(--u)*0.8)] truncate whitespace-nowrap text-cream/60 ${compact ? 'text-[length:calc(var(--u)*1.8)]' : 'text-[length:calc(var(--u)*2.2)]'}`}>{short}</p>
         {wait != null && wait > 0 ? (
           <p className={`mt-[calc(var(--u)*0.8)] text-cream/60 ${compact ? 'text-[length:calc(var(--u)*2)]' : 'text-[length:calc(var(--u)*2.4)]'}`}>
-            Espera agora: <strong className="text-gold-300">{formatWait(wait)}</strong>
+            Espera agora: <strong className="whitespace-nowrap text-gold-300">{formatWait(wait)}</strong>
           </p>
         ) : null}
       </div>

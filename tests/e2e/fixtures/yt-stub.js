@@ -22,13 +22,20 @@
       self.state = 0;
       opts.events.onStateChange({ data: 0 });
     };
+    // O YouTube passa sozinho para a próxima sugerida do Mix.
+    window.__ytAuto = function () {
+      if (self.list && self.index < self.list.length - 1) { self.index++; self.vid = self.list[self.index]; }
+      self.state = 1;
+      opts.events.onStateChange({ data: 1 });
+    };
     setTimeout(function () { opts.events.onReady({}); }, 50);
   }
   Player.prototype.playVideo = function () { this.state = 1; window.__ytCalls.push('play'); };
   Player.prototype.pauseVideo = function () { this.state = 2; window.__ytCalls.push('pause'); };
   Player.prototype.getPlayerState = function () { return this.state; };
   Player.prototype.setVolume = function (v) { window.__ytCalls.push('vol:' + v); };
-  Player.prototype.loadVideoById = function (id) { this.state = 1; this.list = null; this.vid = id; window.__ytCalls.push('load:' + id); };
+  // window.__ytIgnore: simula aparelho em que o YouTube ignora a troca de música.
+  Player.prototype.loadVideoById = function (id) { if (window.__ytIgnore) { window.__ytCalls.push('ignored:' + id); return; } this.state = 1; this.list = null; this.vid = id; window.__ytCalls.push('load:' + id); };
   Player.prototype.cueVideoById = function (id) { this.state = 5; this.list = null; this.vid = id; window.__ytCalls.push('cue:' + id); };
   // Mix "RD<id>": a música escolhida e mais duas parecidas.
   Player.prototype.setList = function (list) {

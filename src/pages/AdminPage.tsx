@@ -105,6 +105,7 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [tvOpen, setTvOpen] = useState(false);
   const [ytKey, setYtKey] = useState<string | null>(null);
+  const [tvCode, setTvCode] = useState<string | null>(null);
   const [services, setServices] = useState<Service[]>([]);
   const [pauseOpen, setPauseOpen] = useState(false);
   const loadKey = () => {
@@ -112,7 +113,10 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
       .then((r) => r.found && setServices(r.services ?? []))
       .catch(() => undefined);
     return adminGetSettings(shop.id)
-      .then((st) => setYtKey(st.youtube_api_key ?? null))
+      .then((st) => {
+        setYtKey(st.youtube_api_key ?? null);
+        setTvCode(st.tv_code ?? null);
+      })
       .catch(() => undefined);
   };
   useEffect(() => {
@@ -198,79 +202,55 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
   ];
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 pb-16">
+    <main className="mx-auto w-full max-w-5xl overflow-x-clip px-4 pb-16">
       {/* Cabeçalho */}
-      <header className="flex flex-wrap items-center justify-between gap-3 py-5">
-        <div className="flex items-center gap-3">
-          <img src={shop.logo_url ?? '/logo.svg'} alt="" className="size-12 rounded-full" />
-          <div>
-            <h1 className="font-display text-2xl font-semibold text-cream">{shop.name}</h1>
-            <p className="flex items-center gap-3 text-sm text-cream/60">
-              <span>{q ? formatQueueDate(q.date) : 'Painel do barbeiro'}</span>
-              <LiveDot live={live} />
-            </p>
-          </div>
+      <header className="flex items-center gap-3 py-4">
+        <img src={shop.logo_url ?? '/logo.svg'} alt="" className="size-10 shrink-0 rounded-full" />
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate font-display text-xl font-semibold text-cream">{shop.name}</h1>
+          <p className="flex items-center gap-2 text-xs text-cream/55">
+            <span className="truncate">{q ? formatQueueDate(q.date) : 'Painel do barbeiro'}</span>
+            <LiveDot live={live} />
+          </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Link to={`/b/${shop.slug}`} className="inline-flex min-h-10 items-center rounded-xl px-3 text-sm font-semibold text-cream/75 hover:bg-white/5 hover:text-cream">
-            Página do cliente
-          </Link>
-          <button
-            type="button"
-            onClick={() => setTvOpen(true)}
-            className="inline-flex min-h-10 items-center rounded-xl px-3 text-sm font-semibold text-cream/75 hover:bg-white/5 hover:text-cream"
-          >
-            Colocar na TV
-          </button>
-          <a
-            href={`/b/${shop.slug}/qr`}
-            target="_blank"
-            rel="noopener"
-            className="inline-flex min-h-10 items-center rounded-xl px-3 text-sm font-semibold text-cream/75 hover:bg-white/5 hover:text-cream"
-          >
-            QR Code
-          </a>
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            className="inline-flex min-h-10 items-center rounded-xl px-3 text-sm font-semibold text-cream/75 hover:bg-white/5 hover:text-cream"
-          >
-            Ajustes
-          </button>
-          <Button size="sm" variant="ghost" onClick={onSignOut}>
-            Sair
-          </Button>
-        </div>
+        <Button size="sm" variant="ghost" onClick={onSignOut}>
+          Sair
+        </Button>
       </header>
 
-      {error ? <div className="mb-4"><ErrorBox message={error.message} onRetry={() => void refresh()} /></div> : null}
+      {/* Atalhos */}
+      <nav aria-label="Atalhos" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <Link to={`/b/${shop.slug}`} className={navClass}>
+          Página do cliente
+        </Link>
+        <button type="button" onClick={() => setTvOpen(true)} className={navClass}>
+          <span>Colocar na TV</span>
+          {tvCode ? (
+            <span className="block text-xs font-medium text-cream/50" data-testid="nav-tv-code">
+              código {tvCode}
+            </span>
+          ) : null}
+        </button>
+        <a href={`/b/${shop.slug}/qr`} target="_blank" rel="noopener" className={navClass}>
+          QR Code
+        </a>
+        <button type="button" onClick={() => setSettingsOpen(true)} className={navClass}>
+          Ajustes
+        </button>
+      </nav>
 
-      {/* Indicadores */}
-      <section aria-label="Indicadores" className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        <StatCard label="Senhas emitidas" value={counts.issued} testId="stat-issued" />
-        <StatCard label="Aguardando" value={counts.waiting} testId="stat-waiting" />
+      {error ? <div className="mt-4"><ErrorBox message={error.message} onRetry={() => void refresh()} /></div> : null}
+
+      {/* Números do dia, numa linha só */}
+      <section aria-label="Números de hoje" className="mt-4 grid grid-cols-4 divide-x divide-white/8 rounded-2xl bg-graphite-800/60 py-3">
+        <StatCard label="Senhas" value={counts.issued} testId="stat-issued" />
+        <StatCard label="Na fila" value={counts.waiting} testId="stat-waiting" />
         <StatCard label="Atendidos" value={counts.done} testId="stat-done" />
         <StatCard label="Cancelados" value={counts.cancelled} testId="stat-cancelled" />
-        <StatCard label="Senha atual" value={formatTicketNumber(current?.number)} highlight testId="stat-current" />
       </section>
 
-      <div className="mt-5 grid items-start gap-5 lg:grid-cols-2">
-        <NoticeCard
-          notice={data.notice ?? null}
-          busy={busy === 'notice-save' ? 'save' : busy === 'notice-clear' ? 'clear' : null}
-          onSave={(text) =>
-            run(
-              text ? 'notice-save' : 'notice-clear',
-              () => adminSetNotice(shop.id, text),
-              text ? 'Recado publicado.' : 'Recado apagado.',
-            )
-          }
-        />
-        <MusicCard shopId={shop.id} slug={shop.slug} apiKey={ytKey} onOpenSettings={() => setSettingsOpen(true)} />
-      </div>
-
-      <div className="mt-5 grid gap-5 lg:grid-cols-2">
-        <div className="space-y-5">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2 [&>*]:min-w-0">
+        <div className="min-w-0 space-y-4">
           {/* Atendimento */}
           <Card>
             <h2 className="text-lg font-bold text-cream">Atendimento</h2>
@@ -331,7 +311,7 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
               <p className="mt-3 text-cream/70" data-testid="no-current">Nenhum atendimento em andamento.</p>
             )}
 
-            <div className="mt-4 space-y-2 border-t border-white/8 pt-4">
+                        <div className="mt-4 space-y-2 border-t border-white/8 pt-4">
               <Button
                 size="lg"
                 full
@@ -346,7 +326,7 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
               >
                 Chamar próximo
               </Button>
-              <p className="text-center text-sm text-cream/60" data-testid="call-hint">{callHint}</p>
+              {current ? null : <p className="text-center text-sm text-cream/60" data-testid="call-hint">{callHint}</p>}
             </div>
           </Card>
 
@@ -429,7 +409,7 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
         </div>
 
         {/* Lista */}
-        <Card className="self-start">
+        <Card className="min-w-0 self-start">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-bold text-cream">Senhas</h2>
             <div role="tablist" aria-label="Filtro" className="flex flex-wrap gap-0.5 rounded-xl bg-ink/60 p-1">
@@ -469,7 +449,22 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
         </Card>
       </div>
 
-      <div className="mt-5 flex flex-col gap-5">
+      <div className="mt-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-2 [&>*]:min-w-0">
+        <NoticeCard
+          notice={data.notice ?? null}
+          busy={busy === 'notice-save' ? 'save' : busy === 'notice-clear' ? 'clear' : null}
+          onSave={(text) =>
+            run(
+              text ? 'notice-save' : 'notice-clear',
+              () => adminSetNotice(shop.id, text),
+              text ? 'Recado publicado.' : 'Recado apagado.',
+            )
+          }
+        />
+        <MusicCard shopId={shop.id} slug={shop.slug} apiKey={ytKey} onOpenSettings={() => setSettingsOpen(true)} />
+      </div>
+
+      <div className="mt-4 flex min-w-0 flex-col gap-4">
         {q ? <DaySummaryCard tickets={tickets} timeZone={data.timezone} defaultOpen={status === 'closed'} /> : null}
         <HistoryPanel shopId={shop.id} refreshKey={data} />
       </div>
@@ -535,6 +530,9 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
     </main>
   );
 }
+
+const navClass =
+  'flex min-h-12 flex-col items-center justify-center rounded-xl bg-white/[0.04] px-2 py-2 text-center text-sm font-semibold text-cream/85 hover:bg-white/[0.08] hover:text-cream';
 
 /** Número da senha: a primeira do dia, ou a próxima com a fila já andando (com opção de renumerar). */
 function StartNumberField({

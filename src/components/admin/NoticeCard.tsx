@@ -4,7 +4,7 @@ import { noticeTime } from '../NoticeBanner';
 import { Card, inputClass, StatusDot } from '../ui';
 import type { ShopNotice } from '../../lib/types';
 
-const SUGGESTIONS = ['Volto às 13h', 'Hoje fecho às 17h', 'Atendimento atrasado uns 15 minutos'];
+const SUGGESTIONS = ['Volto às 13h', 'Hoje fecho às 17h', 'Atrasado uns 15 min'];
 const MAX = 140;
 
 /** Recado do dia: aparece na página do cliente, na tela da senha e na TV. */
@@ -37,9 +37,6 @@ export function NoticeCard({
           </StatusDot>
         ) : null}
       </div>
-      <p className="mt-1 text-sm text-cream/60">
-        Aparece para os clientes na página, na senha e na TV. Some sozinho amanhã.
-      </p>
 
       <label htmlFor="notice-text" className="sr-only">
         Recado
@@ -48,7 +45,7 @@ export function NoticeCard({
         id="notice-text"
         rows={2}
         maxLength={MAX}
-        placeholder="Ex.: Volto às 13h"
+        placeholder="Aviso para os clientes (some amanhã)"
         className={`${inputClass} mt-3 resize-none`}
         value={text}
         onChange={(e) => {
@@ -70,9 +67,11 @@ export function NoticeCard({
             {s}
           </button>
         ))}
-        <span className="ml-auto text-xs tabular-nums text-cream/45">
-          {clean.length}/{MAX}
-        </span>
+        {clean.length > MAX - 30 ? (
+          <span className="ml-auto text-xs tabular-nums text-cream/45">
+            {clean.length}/{MAX}
+          </span>
+        ) : null}
       </div>
 
       <div className="mt-3 flex gap-2">

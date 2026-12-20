@@ -398,7 +398,7 @@ try {
     await admin.getByTestId('music-radio').waitFor();
     await TV.getByTestId('tv-music-title').getByText('Samba de Teste & Amigos').waitFor({ timeout: 15000 });
     await ytWait(TV, () => window.__ytCalls?.includes('new:aaaaaaaaaa1|RDaaaaaaaaaa1') && window.__ytCalls.includes('play'), RT);
-    await admin.getByTestId('music-results').getByRole('button', { name: 'Pôr na fila' }).nth(1).click();
+    await admin.getByTestId('music-results').getByRole('button', { name: 'Depois desta' }).nth(1).click();
     await admin.getByTestId('music-radio').waitFor({ state: 'detached' });
     // Pôr outra na fila não reinicia a que está tocando
     await TV.waitForTimeout(1500);
@@ -439,7 +439,7 @@ try {
     // Colar link adiciona com o título certo
     await admin.getByLabel('Pesquisar no YouTube ou colar link').fill('https://youtu.be/ccccccccccc');
     await admin.getByRole('button', { name: 'Adicionar', exact: true }).click();
-    await admin.getByText('Na fila.').first().waitFor();
+    await admin.getByText(/^Na fila\./).first().waitFor();
     await admin.getByRole('button', { name: /Fila de músicas \(3\)/ }).click();
     await admin.getByTestId('music-queue').getByText('Música do Link').waitFor();
     // Com música nova na fila, quando a atual acaba a TV vai para ela e abre o rádio dela
@@ -450,8 +450,19 @@ try {
       await TV.waitForTimeout(500);
     }
     await setTime('2027-01-30 08:12:00-03');
-    await TV.evaluate(() => window.__ytEnd());
+    // O YouTube passa para a próxima sugerida do Mix: aí entra a que o barbeiro pôs na fila
+    await TV.evaluate(() => window.__ytAuto());
     await ytWait(TV, () => window.__ytCalls.includes('playlist:RDccccccccccc'), RT);
+    await TV.getByTestId('tv-music-title').getByText('Música do Link').waitFor({ timeout: 15000 });
+    // Aparelho que ignora a troca de música: a TV recria o player sozinha (como recarregar a página)
+    await TV.evaluate(() => { window.__ytIgnore = true; window.__ytCalls.length = 0; });
+    await admin.getByTestId('music-queue').getByRole('button', { name: 'Tocar', exact: true }).first().click();
+    await ytWait(TV, () => window.__ytCalls.some((c) => c.startsWith('ignored:')), RT);
+    await TV.evaluate(() => { window.__ytIgnore = false; });
+    await ytWait(TV, () => window.__ytCalls.includes('new:aaaaaaaaaa1'), { timeout: 15000 });
+    await TV.getByTestId('tv-music-title').getByText('Samba de Teste & Amigos').waitFor({ timeout: 15000 });
+    // Volta para a última da fila (rádio), como estava
+    await admin.getByTestId('music-queue').getByRole('button', { name: 'Tocar', exact: true }).last().click();
     await TV.getByTestId('tv-music-title').getByText('Música do Link').waitFor({ timeout: 15000 });
     await admin.getByTestId('music-current').scrollIntoViewIfNeeded();
     await shot(admin, '38-admin-musica-fila');
@@ -489,10 +500,18 @@ try {
       }
     };
     await check('sem recado');
-    await admin.getByLabel('Recado').fill('Hoje fecho às 17h. Valeu pela preferência! Volte sempre.');
+    // Recado longo (140 letras, o máximo): precisa caber inteiro na TV
+    const longo = 'AVISO Informamos que a barbearia estará fechada do dia 1º ao dia 11. Retornaremos com atendimento normal no dia 12. Obrigado e boas festas!!';
+    await admin.getByLabel('Recado').fill(longo.slice(0, 140));
     await admin.getByRole('button', { name: 'Publicar recado' }).click();
     await TV.getByTestId('tv-notice').waitFor({ timeout: 15000 });
     await check('com recado');
+    for (const [w, h] of [[1920, 1080], [1280, 720], [1024, 768]]) {
+      await TV.setViewportSize({ width: w, height: h });
+      await TV.waitForTimeout(150);
+      const cut = await TV.getByTestId('tv-notice').evaluate((el) => { const t = el.lastElementChild; return t.scrollHeight > t.clientHeight + 2; });
+      eq(cut, false, `recado longo cortado em ${w}x${h}`);
+    }
     await TV.setViewportSize({ width: 1920, height: 1080 });
     await shot(TV, '61-tv-com-recado');
     await admin.getByRole('button', { name: 'Apagar' }).click();
@@ -564,6 +583,23 @@ try {
     await TV.getByTestId('tv-call').getByText(depois).waitFor({ timeout: 15000 });
     await shot(TV, '63-tv-chamada-pelo-controle');
     await TV.getByTestId('tv-call').waitFor({ state: 'detached', timeout: 12000 });
+  });
+
+  await step('Painel no celular (360 px): nada vaza para o lado, atalhos arrumados e código da TV à vista', async () => {
+    const original = admin.viewportSize();
+    await admin.setViewportSize({ width: 360, height: 780 });
+    await admin.waitForTimeout(300);
+    const over = await admin.evaluate(() => {
+      const w = document.documentElement.clientWidth;
+      const bad = [...document.querySelectorAll('main *')].filter((el) => el.getBoundingClientRect().right > w + 1 && el.closest('[aria-hidden="true"]') === null).map((el) => `${el.tagName}.${String(el.className).slice(0, 60)}`);
+      return { scroll: document.documentElement.scrollWidth, w, bad: bad.slice(0, 5) };
+    });
+    eq(over.bad.length, 0, `elementos vazando: ${JSON.stringify(over.bad)}`);
+    eq(over.scroll <= over.w, true, 'sem rolagem para o lado');
+    const code = (await admin.getByTestId('nav-tv-code').innerText()).replace(/\D/g, '');
+    eq(code.length, 6, 'código da TV no atalho');
+    await admin.screenshot({ path: `${OUT}/35-painel-celular.png`, fullPage: true });
+    await admin.setViewportSize(original);
   });
 
   await step('Tabela de preços: barbeiro cadastra nos Ajustes, aparece na página e o cliente escolhe o serviço', async () => {

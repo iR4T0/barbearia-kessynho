@@ -49,7 +49,7 @@ export function MusicCard({ shopId, slug, apiKey, onOpenSettings }: { shopId: st
   }
 
   const add = (r: YoutubeResult, playNow: boolean) =>
-    send(`add-${r.id}-${playNow}`, 'add', { item: { id: r.id, title: r.title, channel: r.channel }, play_now: playNow }, playNow ? 'Tocando na TV.' : 'Na fila.');
+    send(`add-${r.id}-${playNow}`, 'add', { item: { id: r.id, title: r.title, channel: r.channel }, play_now: playNow }, playNow ? 'Tocando na TV. Pode levar uns segundos.' : 'Na fila. Toca quando acabar a que está tocando.');
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -109,11 +109,11 @@ export function MusicCard({ shopId, slug, apiKey, onOpenSettings }: { shopId: st
         </div>
       ) : null}
       {current && radio ? (
-        <p className="mt-2 text-sm text-cream/60" data-testid="music-radio">
-          Depois dela, o YouTube escolhe as próximas parecidas.
+        <p className="mt-2 text-xs text-cream/50" data-testid="music-radio">
+          Depois, o YouTube segue com parecidas.
         </p>
       ) : null}
-      {!current ? <p className="mt-1 text-sm text-cream/60">Pesquise uma música ou cole o link do YouTube. Ela toca e o YouTube segue com as parecidas.</p> : null}
+      {!current ? <p className="mt-1 text-sm text-cream/60">Pesquise uma música ou cole o link do YouTube.</p> : null}
 
       {current ? (
         <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -192,7 +192,7 @@ export function MusicCard({ shopId, slug, apiKey, onOpenSettings }: { shopId: st
                     Tocar agora
                   </Button>
                   <Button size="sm" variant="outline" disabled={!!busy} onClick={() => void add(r, false)}>
-                    Pôr na fila
+                    Depois desta
                   </Button>
                 </div>
               </li>

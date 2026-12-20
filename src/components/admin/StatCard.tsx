@@ -1,10 +1,10 @@
-export function StatCard({ label, value, highlight = false, testId }: { label: string; value: string | number; highlight?: boolean; testId?: string }) {
+export function StatCard({ label, value, testId }: { label: string; value: string | number; testId?: string }) {
   return (
-    <div className={`rounded-2xl px-4 py-3.5 ${highlight ? 'bg-gold-500 text-white' : 'bg-graphite-800/70'}`}>
-      <p data-testid={testId} className={`font-display text-3xl leading-none tabular-nums ${highlight ? 'text-white' : 'text-cream'}`}>
+    <div className="min-w-0 px-1 text-center">
+      <p data-testid={testId} className="font-display text-2xl leading-none tabular-nums text-cream">
         {value}
       </p>
-      <p className={`mt-1.5 text-xs font-medium ${highlight ? 'text-white/80' : 'text-cream/55'}`}>{label}</p>
+      <p className="mt-1 truncate text-[11px] font-medium text-cream/50">{label}</p>
     </div>
   );
 }

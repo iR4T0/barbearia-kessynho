@@ -45,6 +45,11 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
   const radioOff = useRef<string | null>(null);
   const seenSkip = useRef<number | null>(null);
   const seenBack = useRef<number | null>(null);
+  /** Trocar este número recria o player (igual recarregar a página), quando a troca de música não pegou. */
+  const [gen, setGen] = useState(0);
+  const watch = useRef(0);
+  /** Rádio que deixou de ser rádio (barbeiro pôs outra na fila): posição no Mix quando isso aconteceu. */
+  const radioStopIdx = useRef<number | null>(null);
 
   const controlled = !!music && music.queue.length > 0;
   const current = controlled ? (music.queue[music.idx] ?? music.queue[0]) : null;
@@ -83,7 +88,20 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
   /** Toca a música atual: no rádio, a lista "Mix" do YouTube a partir dela. */
   const loadCurrent = (p: YtPlayer, id: string, r: boolean, play: boolean) => {
     loadedId.current = keyOf(id, r);
+    radioStopIdx.current = null;
     setNowTitle(null);
+    // Confere se a música trocou mesmo. Em alguns aparelhos o YouTube ignora a troca;
+    // aí o player é recriado, como se a página tivesse sido recarregada.
+    window.clearTimeout(watch.current);
+    if (play) {
+      watch.current = window.setTimeout(() => {
+        const q = player.current;
+        if (!q || !shouldPlay() || live.current.current?.id !== id) return;
+        const vid = safeGet(() => q.getVideoData?.()?.video_id);
+        const st = safeGet(() => q.getPlayerState());
+        if (vid !== id || (st !== PLAYING && st !== 3)) setGen((g) => g + 1);
+      }, 6000);
+    }
     if (r && radioOff.current !== id) {
       const opts = { list: radioList(id), listType: 'playlist' as const, index: 0 };
       safe(() => (play ? p.loadPlaylist(opts) : p.cuePlaylist(opts)));
@@ -158,7 +176,8 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
     ready.current = false;
     loadedId.current = null;
     const host = document.createElement('div');
-    box.current.appendChild(host);
+    const holder = box.current;
+    holder.appendChild(host);
     loadYoutubeApi()
       .then((YT) => {
         if (cancelled) return;
@@ -202,6 +221,17 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
                 readTitle();
                 hideCaptions();
               }
+              const stop = radioStopIdx.current;
+              if (stop !== null && !live.current.radio && live.current.controlled && live.current.music) {
+                const idx = safeGet(() => player.current?.getPlaylistIndex()) ?? stop;
+                if (idx > stop || e.data === ENDED) {
+                  radioStopIdx.current = null;
+                  loadedId.current = null;
+                  safe(() => player.current?.pauseVideo());
+                  live.current.onEnded?.(live.current.music.version);
+                  return;
+                }
+              }
               if (e.data === ENDED && live.current.controlled && live.current.music) {
                 if (live.current.radio && radioNext(false)) return;
                 loadedId.current = null; // a próxima da fila carrega de novo, mesmo se for a mesma
@@ -227,9 +257,22 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
       player.current = null;
       ready.current = false;
       host.remove();
+      // O YouTube troca o host pelo iframe: limpa o que sobrou para não ficar dois players.
+      holder.replaceChildren();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode]);
+  }, [mode, gen]);
+
+  useEffect(() => () => window.clearTimeout(watch.current), []);
+
+  // Barbeiro pôs outra música na fila durante o rádio: a sugerida que está tocando vai até o fim e depois vem a da fila.
+  useEffect(() => {
+    if (radio || !loadedId.current?.endsWith('|radio')) {
+      radioStopIdx.current = null;
+      return;
+    }
+    radioStopIdx.current = safeGet(() => player.current?.getPlaylistIndex()) ?? 0;
+  }, [radio]);
 
   // Obedece o painel: troca de música, pausa/toca, volume.
   useEffect(() => {

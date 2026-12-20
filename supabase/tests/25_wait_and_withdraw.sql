@@ -67,6 +67,19 @@ select public.admin_start_service(t.tid(:'shop_a', '2027-01-23', 4)) as x \gset
 select t.eq('em atendimento nao oferece desistir', public.get_ticket_by_token((:'r4'::jsonb)->>'token')->>'can_withdraw', 'false');
 select t.raises('em atendimento: desistencia recusada', format($$select public.withdraw_ticket_by_token(%L)$$, (:'r4'::jsonb)->>'token'), 'INVALID_TICKET_STATUS');
 
+\echo '--- 0018: espera desconta o tempo de quem esta na cadeira ---'
+:as_root
+select t.at('2027-01-23 09:50:00-03');
+:as_anon
+-- #4 na cadeira ha 10 min, media 20: quem chega agora espera uns 10 min
+select t.eq('0018: desconta os 10 min ja passados', public.get_public_queue('barbearia-a')->'queue'->>'estimated_wait_minutes', '10');
+:as_root
+select t.at('2027-01-23 10:30:00-03');
+:as_anon
+select t.eq('0018: passou da media, ainda conta 1/4 da media', public.get_public_queue('barbearia-a')->'queue'->>'estimated_wait_minutes', '5');
+:as_root
+select t.ok('0018: guarda a hora da 1a chamada', (select first_called_at is not null from public.tickets where id = t.tid(:'shop_a', '2027-01-23', 4)));
+
 \echo '--- Retry da mesma requisicao depois que a fila foi pausada ---'
 select public.issue_ticket_online('barbearia-a', 'Retry Pausa', null, '22222222-2222-2222-2222-222222222222') as rp \gset
 :as_a
