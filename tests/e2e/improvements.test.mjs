@@ -41,6 +41,10 @@ async function step(name, fn) {
   }
 }
 const eq = (a, b, msg) => { if (a !== b) throw new Error(`${msg}: esperado [${b}] obtido [${a}]`); };
+async function ytWait(page, fn, opts = { timeout: 6000 }) {
+  try { await page.waitForFunction(fn, null, opts); }
+  catch { throw new Error(`YT calls: ${JSON.stringify(await page.evaluate(() => window.__ytCalls))} esperando ${fn}`); }
+}
 const text = (page) => page.locator('body').innerText();
 
 async function takeTicket(page, name) {
@@ -268,7 +272,7 @@ try {
   });
 
   await step('Ajustes: barbeiro limita as senhas pelo celular e põe o endereço; a página do cliente obedece', async () => {
-    await admin.getByRole('button', { name: 'Ajustes' }).click();
+    await admin.getByRole('button', { name: 'Ajustes', exact: true }).click();
     const dlg = admin.getByRole('dialog');
     await dlg.getByLabel('Limite de senhas pelo celular por dia').waitFor();
     await dlg.getByLabel('Limite de senhas pelo celular por dia').fill('2');
@@ -307,20 +311,88 @@ try {
     await p.context().close();
   });
   await step('Música na TV: link do YouTube nos Ajustes aparece na TV; link errado mostra aviso', async () => {
-    await admin.getByRole('button', { name: 'Ajustes' }).click();
+    await admin.getByRole('button', { name: 'Ajustes', exact: true }).click();
     const dlg = admin.getByRole('dialog');
-    await dlg.getByLabel('Música na TV (link do YouTube)').waitFor();
-    await dlg.getByLabel('Música na TV (link do YouTube)').fill('https://exemplo.com/musica');
+    await dlg.getByLabel('Música de fundo (link do YouTube)').waitFor();
+    await dlg.getByLabel('Música de fundo (link do YouTube)').fill('https://exemplo.com/musica');
     await dlg.getByRole('button', { name: 'Salvar ajustes' }).click();
     await dlg.getByText('Cole um link do YouTube').waitFor();
-    await dlg.getByLabel('Música na TV (link do YouTube)').fill('https://www.youtube.com/playlist?list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG');
-    await dlg.getByLabel('Música na TV (link do YouTube)').scrollIntoViewIfNeeded();
+    await dlg.getByLabel('Música de fundo (link do YouTube)').fill('https://www.youtube.com/playlist?list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG');
+    await dlg.getByLabel('Música de fundo (link do YouTube)').scrollIntoViewIfNeeded();
     await shot(admin, '34-admin-musica');
     await dlg.getByRole('button', { name: 'Salvar ajustes' }).click();
     await admin.getByText('Ajustes salvos.').waitFor();
     await TV.getByTestId('tv-music').waitFor({ timeout: 15000 });
     await TV.waitForTimeout(1500);
     await shot(TV, '35-tv-musica');
+  });
+  await step('Controle de música: pesquisar, tocar agora, fila, pular, volume; a TV obedece, pausa na chamada e passa para a próxima', async () => {
+    const stub = (await import('node:fs')).readFileSync(new URL('./fixtures/yt-stub.js', import.meta.url), 'utf8');
+    await TV.context().route('https://www.youtube.com/iframe_api', (r) => r.fulfill({ contentType: 'text/javascript', body: stub }));
+    await admin.context().route('https://i.ytimg.com/**', (r) => r.fulfill({ status: 204, body: '' }));
+    await admin.context().route('https://www.googleapis.com/youtube/v3/**', (r) => {
+      const u = new URL(r.request().url());
+      const sn = (id, title) => ({ title, channelTitle: 'Canal Teste', thumbnails: { medium: { url: `https://i.ytimg.com/vi/${id}/mqdefault.jpg` } } });
+      if (u.pathname.endsWith('/search')) {
+        return r.fulfill({ json: { items: [
+          { id: { videoId: 'aaaaaaaaaa1' }, snippet: sn('aaaaaaaaaa1', 'Samba de Teste &amp; Amigos') },
+          { id: { videoId: 'bbbbbbbbbb2' }, snippet: sn('bbbbbbbbbb2', 'Pagode de Teste') },
+        ] } });
+      }
+      return r.fulfill({ json: { items: [{ id: 'ccccccccccc', snippet: sn('ccccccccccc', 'Música do Link') }] } });
+    });
+    // Sem chave: só colar link
+    await admin.getByLabel('Pesquisar no YouTube ou colar link').fill('samba');
+    await admin.getByRole('button', { name: 'Buscar' }).click();
+    await admin.getByText('Para pesquisar pelo nome, coloque a chave do YouTube nos Ajustes', { exact: false }).first().waitFor();
+    // Coloca a chave nos Ajustes
+    await admin.getByRole('button', { name: 'Ajustes', exact: true }).click();
+    const dlg = admin.getByRole('dialog');
+    await dlg.getByLabel('Chave do YouTube (para pesquisar músicas)').fill('AIzaSyA-1234567890abcdefghijklmnopqrstu');
+    await dlg.getByLabel('Música de fundo (link do YouTube)').fill('');
+    await dlg.getByRole('button', { name: 'Salvar ajustes' }).click();
+    await admin.getByText('Ajustes salvos.').first().waitFor();
+    // Pesquisa e toca
+    await admin.getByRole('button', { name: 'Buscar' }).click();
+    await admin.getByTestId('music-results').getByText('Samba de Teste & Amigos').waitFor();
+    await shot(admin, '36-admin-musica-busca');
+    await admin.getByTestId('music-results').getByRole('button', { name: 'Tocar agora' }).first().click();
+    await admin.getByTestId('music-current').getByText('Samba de Teste & Amigos').waitFor();
+    await admin.getByTestId('music-results').getByRole('button', { name: 'Pôr na fila' }).nth(1).click();
+    await TV.getByTestId('tv-music-title').getByText('Samba de Teste & Amigos').waitFor({ timeout: 15000 });
+    await ytWait(TV, () => window.__ytCalls?.includes('new:aaaaaaaaaa1') && window.__ytCalls.includes('play'), RT);
+    // Pular
+    await admin.getByRole('button', { name: 'Próxima música' }).click();
+    await TV.getByTestId('tv-music-title').getByText('Pagode de Teste').waitFor({ timeout: 15000 });
+    await ytWait(TV, () => window.__ytCalls.includes('load:bbbbbbbbbb2'), RT);
+    // Volume
+    await admin.getByRole('button', { name: 'Diminuir volume' }).click();
+    await admin.getByTestId('music-volume').getByText('70%').waitFor();
+    await ytWait(TV, () => window.__ytCalls.includes('vol:70'), { timeout: 15000 });
+    // Pausa na chamada e volta depois
+    await TV.evaluate(() => { window.__ytCalls.length = 0; });
+    await admin.getByRole('button', { name: 'Chamar próximo' }).click();
+    await TV.getByTestId('tv-call').waitFor({ timeout: 15000 });
+    await ytWait(TV, () => window.__ytCalls.includes('pause'), RT);
+    await TV.getByTestId('tv-call').waitFor({ state: 'detached', timeout: 12000 });
+    await ytWait(TV, () => window.__ytCalls.lastIndexOf('play') > window.__ytCalls.indexOf('pause'), RT);
+    await TV.waitForTimeout(300);
+    await shot(TV, '37-tv-musica-tocando');
+    // A música acabou: TV passa para a próxima sozinha (fila volta ao início)
+    await setTime('2027-01-30 08:10:00-03');
+    await TV.evaluate(() => window.__ytEnd());
+    await TV.getByTestId('tv-music-title').getByText('Samba de Teste & Amigos').waitFor({ timeout: 15000 });
+    await admin.getByTestId('music-current').getByText('Samba de Teste & Amigos').waitFor({ timeout: 15000 });
+    // Colar link adiciona com o título certo
+    await admin.getByLabel('Pesquisar no YouTube ou colar link').fill('https://youtu.be/ccccccccccc');
+    await admin.getByRole('button', { name: 'Adicionar', exact: true }).click();
+    await admin.getByText('Na fila.').first().waitFor();
+    await admin.getByRole('button', { name: /Fila de músicas \(3\)/ }).click();
+    await admin.getByTestId('music-queue').getByText('Música do Link').waitFor();
+    await admin.getByTestId('music-current').scrollIntoViewIfNeeded();
+    await shot(admin, '38-admin-musica-fila');
+    await admin.getByRole('button', { name: 'Pausar', exact: true }).click();
+    await TV.getByTestId('tv-music-title').getByText('Pausada', { exact: false }).waitFor({ timeout: 15000 });
   });
 } catch {
   /* mensagem já impressa em step() */

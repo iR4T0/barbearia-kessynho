@@ -18,7 +18,7 @@ const sse = new Set();
 const log = []; // { role, fn, status, body }
 let fakeNow = null;
 
-const ALLOWED = /^(get_public_queue|get_ticket_by_token|issue_ticket_online|withdraw_ticket_by_token|admin_[a-z_]+)$/;
+const ALLOWED = /^(get_public_queue|get_ticket_by_token|issue_ticket_online|withdraw_ticket_by_token|tv_music_advance|admin_[a-z_]+)$/;
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.html': 'text/html', '.woff2': 'font/woff2', '.woff': 'font/woff' };
 
 const quote = (x) => `'${String(x).replaceAll("'", "''")}'`;

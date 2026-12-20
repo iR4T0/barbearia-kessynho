@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '../Button';
 import { noticeTime } from '../NoticeBanner';
-import { Card, inputClass } from '../ui';
+import { Card, inputClass, StatusDot } from '../ui';
 import type { ShopNotice } from '../../lib/types';
 
 const SUGGESTIONS = ['Volto às 13h', 'Hoje fecho às 17h', 'Atendimento atrasado uns 15 minutos'];
@@ -30,11 +30,11 @@ export function NoticeCard({
   return (
     <Card>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="font-display text-lg font-semibold text-gold-300">Recado do dia</h2>
+        <h2 className="text-lg font-bold text-cream">Recado do dia</h2>
         {notice ? (
-          <span className="text-sm font-semibold text-cream/80" data-testid="notice-status">
-            ● No ar desde {noticeTime(notice)}
-          </span>
+          <StatusDot testId="notice-status" tone="accent">
+            No ar desde {noticeTime(notice)}
+          </StatusDot>
         ) : null}
       </div>
       <p className="mt-1 text-sm text-cream/60">

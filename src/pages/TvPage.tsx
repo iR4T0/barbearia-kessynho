@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createAudio, playChime } from '../lib/chime';
 import { useLiveData } from '../hooks/useLiveData';
-import { getPublicQueue } from '../lib/api';
+import { getPublicQueue, tvMusicAdvance } from '../lib/api';
 import { shouldAnnounce, speechText } from '../lib/announce';
 import { formatTicketNumber, formatWait, pluralize } from '../lib/format';
 import { QrCode } from '../components/QrCode';
@@ -40,7 +40,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
   const prevNumber = useRef<number | null | undefined>(undefined);
   const musicRef = useRef<TvMusicHandle>(null);
 
-  const { data, live } = useLiveData<PublicQueue | NotFound>({
+  const { data, live, refresh } = useLiveData<PublicQueue | NotFound>({
     fetcher: async () => {
       const result = await getPublicQueue(slug);
       if (result.found) setShopId(result.shop.id);
@@ -156,6 +156,19 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
     setSoundOn(true);
   }
 
+  /** Música acabou: pede a próxima. Se o banco recusar (tocou menos de 15 s), tenta de novo em seguida. */
+  function musicEnded(version: number) {
+    tvMusicAdvance(slug, version)
+      .then((m) => {
+        if (m.version === version) {
+          window.setTimeout(() => void tvMusicAdvance(slug, version).then(() => refresh(), () => undefined), 16000);
+        } else {
+          void refresh();
+        }
+      })
+      .catch(() => undefined);
+  }
+
   if (!data) {
     return <Screen><p className="m-auto text-[4vh] text-cream/60">Carregando…</p></Screen>;
   }
@@ -164,7 +177,8 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
   }
 
   const q = data.queue;
-  const music = data.tv?.youtube ?? null;
+  const musicState = data.tv?.music ?? null;
+  const music = (musicState && musicState.queue.length > 0) || data.tv?.youtube ? true : false;
   // Menos linhas de "Próximas" quando a música e o recado ocupam espaço.
   const maxNext = 4 - (music ? 1 : 0) - (music && data.notice?.text ? 1 : 0);
   const next = (q?.next_numbers ?? []).slice(0, maxNext);
@@ -180,7 +194,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
       {/* Topo */}
       <header className="flex items-center justify-between gap-[2vw]">
         <div className="flex items-center gap-[1.2vw]">
-          <img src={data.shop.logo_url ?? '/icon-192.png'} alt="" className="size-[6.5vh] rounded-[1.6vh]" />
+          <img src={data.shop.logo_url ?? '/logo.svg'} alt="" className="size-[6.5vh] rounded-full" />
           <h1 className="font-display text-[3.8vh] text-cream">{data.shop.name}</h1>
         </div>
         <div className="flex items-center gap-[1vw]">
@@ -248,7 +262,9 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
             {more > 0 ? <p className="mt-[1.5vh] text-[2.8vh] text-cream/55">e mais {more}</p> : null}
 
             <div className="mt-auto flex flex-col gap-[2vh] pt-[2vh]">
-              {music ? <TvMusic ref={musicRef} url={music} className="aspect-video h-[20vh] self-start" /> : null}
+              {music ? (
+                <TvMusic ref={musicRef} url={data.tv?.youtube} music={musicState} onEnded={musicEnded} unlocked={soundOn} className="w-[36vh] max-w-full" />
+              ) : null}
               {takingOnline ? (
                 <QrBlock url={clientUrl} short={clientShort} wait={q?.estimated_wait_minutes ?? null} />
               ) : null}
@@ -265,7 +281,9 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
               {q.waiting_count} {pluralize(q.waiting_count, 'pessoa aguardando', 'pessoas aguardando')}
             </p>
           ) : null}
-          {music ? <TvMusic ref={musicRef} url={music} className="aspect-video h-[28vh]" /> : null}
+          {music ? (
+            <TvMusic ref={musicRef} url={data.tv?.youtube} music={musicState} onEnded={musicEnded} unlocked={soundOn} className="w-[50vh]" />
+          ) : null}
         </div>
       )}
 

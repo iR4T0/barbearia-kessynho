@@ -210,4 +210,47 @@ select t.eq('TV recebe o link', public.get_public_queue('barbearia-a')->'tv'->>'
 select public.admin_save_settings(:'shop_a', '{"weekdays":[6],"default_service_minutes":"30","tv_youtube":""}'::jsonb) as st \gset
 select t.eq('apaga o link', coalesce((:'st'::jsonb)->>'tv_youtube', '-'), '-');
 
+\echo '--- Controle de musica (0014) ---'
+:as_root
+select t.at('2027-02-15 10:00:00-03');
+:as_a
+select public.admin_music(:'shop_a', 'add', '{"item":{"id":"aaaaaaaaaaa","title":"Musica A"}}') as m \gset
+select t.eq('primeira musica ja toca', (:'m'::jsonb)->>'playing', 'true');
+select public.admin_music(:'shop_a', 'add', '{"item":{"id":"bbbbbbbbbbb","title":"Musica B"}}') as m \gset
+select public.admin_music(:'shop_a', 'add', '{"item":{"id":"ccccccccccc","title":"Musica C"},"play_now":true}') as m \gset
+select t.eq('tocar agora entra depois da atual', (select string_agg(e->>'id', ',') from jsonb_array_elements((:'m'::jsonb)->'queue') e), 'aaaaaaaaaaa,ccccccccccc,bbbbbbbbbbb');
+select t.eq('tocar agora vira a atual', (:'m'::jsonb)->>'idx', '1');
+select t.raises('video invalido', format($$select public.admin_music(%L, 'add', '{"item":{"id":"x"}}')$$, :'shop_a'), 'INVALID_VIDEO');
+select public.admin_music(:'shop_a', 'next') as m \gset
+select t.eq('pular', (:'m'::jsonb)->>'idx', '2');
+select public.admin_music(:'shop_a', 'next') as m \gset
+select t.eq('pular no fim volta ao inicio', (:'m'::jsonb)->>'idx', '0');
+select public.admin_music(:'shop_a', 'remove', jsonb_build_object('key', (:'m'::jsonb)->'queue'->1->>'key')) as m \gset
+select t.eq('remover', jsonb_array_length((:'m'::jsonb)->'queue')::text, '2');
+select public.admin_music(:'shop_a', 'pause') as m \gset
+select t.eq('pausar', (:'m'::jsonb)->>'playing', 'false');
+select public.admin_music(:'shop_a', 'volume', '{"value":40}') as m \gset
+select t.eq('volume', (:'m'::jsonb)->>'volume', '40');
+select public.admin_music(:'shop_a', 'resume') as m \gset
+select (:'m'::jsonb)->>'version' as ver \gset
+:as_anon
+select t.eq('TV ve a fila de musicas', jsonb_array_length(public.get_public_queue('barbearia-a')->'tv'->'music'->'queue')::text, '2');
+select t.raises('anon nao manda na musica', format($$select public.admin_music(%L, 'next')$$, :'shop_a'), 'permission denied');
+select t.eq('TV nao pula antes de 15 s', public.tv_music_advance('barbearia-a', :'ver'::int)->>'idx', '0');
+:as_root
+select t.at('2027-02-15 10:05:00-03');
+:as_anon
+select t.eq('TV avanca quando a musica acaba', public.tv_music_advance('barbearia-a', :'ver'::int)->>'idx', '1');
+select t.eq('versao velha nao avanca de novo', public.tv_music_advance('barbearia-a', :'ver'::int)->>'idx', '1');
+:as_b
+select t.raises('outra barbearia nao manda', format($$select public.admin_music(%L, 'next')$$, :'shop_a'), 'NOT_AUTHORIZED');
+:as_a
+select t.raises('chave invalida', format($$select public.admin_save_settings(%L, '{"weekdays":[6],"default_service_minutes":"30","youtube_api_key":"curta"}')$$, :'shop_a'), 'INVALID_YOUTUBE_KEY');
+select public.admin_save_settings(:'shop_a', '{"weekdays":[6],"default_service_minutes":"30","youtube_api_key":"AIzaSyA-1234567890abcdefghijklmnopqrstu"}'::jsonb) as st \gset
+select t.eq('salva chave', (:'st'::jsonb)->>'youtube_api_key', 'AIzaSyA-1234567890abcdefghijklmnopqrstu');
+select public.admin_save_settings(:'shop_a', '{"weekdays":[6],"default_service_minutes":"30"}'::jsonb) as st \gset
+select t.eq('sem o campo mantem a chave', (:'st'::jsonb)->>'youtube_api_key', 'AIzaSyA-1234567890abcdefghijklmnopqrstu');
+:as_anon
+select t.ok('chave nunca vai para o publico', not (public.get_public_queue('barbearia-a')::text ~ 'AIzaSy'));
+
 \echo 'MELHORIAS: TODOS OS TESTES PASSARAM'

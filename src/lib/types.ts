@@ -20,6 +20,21 @@ export interface ShopNotice {
   set_at: string;
 }
 
+export interface MusicItem {
+  id: string;
+  title: string;
+  channel: string;
+  key: string;
+}
+
+export interface MusicState {
+  queue: MusicItem[];
+  idx: number;
+  playing: boolean;
+  volume: number;
+  version: number;
+}
+
 export interface PublicQueue {
   found: true;
   shop: ShopInfo;
@@ -55,7 +70,7 @@ export interface PublicQueue {
   /** Recado do dia do barbeiro (null quando não há). */
   notice?: ShopNotice | null;
   /** Opções da tela da TV. */
-  tv?: { youtube: string | null };
+  tv?: { youtube: string | null; music?: MusicState };
 }
 
 export interface AdminSettings {
@@ -68,6 +83,7 @@ export interface AdminSettings {
   instagram: string | null;
   hours_note: string | null;
   tv_youtube?: string | null;
+  youtube_api_key?: string | null;
 }
 
 export interface NotFound {

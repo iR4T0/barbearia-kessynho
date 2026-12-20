@@ -26,6 +26,7 @@ interface Form {
   whatsapp: string;
   instagram: string;
   tv_youtube: string;
+  youtube_api_key: string;
 }
 
 /** Ajustes que o próprio barbeiro muda: dias da fila, limites e informações da página. */
@@ -50,6 +51,7 @@ export function SettingsDialog({ open, shopId, onClose, onSaved }: { open: boole
           whatsapp: s.whatsapp ? formatStoredPhone(s.whatsapp) : '',
           instagram: s.instagram ?? '',
           tv_youtube: s.tv_youtube ?? '',
+          youtube_api_key: s.youtube_api_key ?? '',
         }),
       )
       .catch((e) => setError(friendlyMessage(e)));
@@ -154,9 +156,9 @@ export function SettingsDialog({ open, shopId, onClose, onSaved }: { open: boole
           <section className="space-y-4 border-t border-white/10 pt-5">
             <h3 className="font-bold text-cream">Tela da TV</h3>
             <Field
-              label="Música na TV (link do YouTube)"
+              label="Música de fundo (link do YouTube)"
               htmlFor="set-youtube"
-              hint="Cole o link de uma playlist ou de um vídeo. A música pausa sozinha quando você chama uma senha. Em branco = sem música."
+              hint="Toca quando a fila de músicas do painel está vazia. Cole o link de uma playlist ou de um vídeo. Em branco = sem música."
             >
               <input
                 id="set-youtube"
@@ -167,6 +169,36 @@ export function SettingsDialog({ open, shopId, onClose, onSaved }: { open: boole
                 onChange={(e) => set('tv_youtube', e.target.value)}
               />
             </Field>
+            <Field label="Chave do YouTube (para pesquisar músicas)" htmlFor="set-ytkey">
+              <input
+                id="set-ytkey"
+                className={`${inputClass} font-mono text-sm`}
+                value={form.youtube_api_key}
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="AIza..."
+                onChange={(e) => set('youtube_api_key', e.target.value.trim())}
+              />
+            </Field>
+            <details className="rounded-xl bg-white/5 p-3 text-sm text-cream/75">
+              <summary className="cursor-pointer font-semibold text-cream">Como pegar a chave (grátis, 5 minutos)</summary>
+              <ol className="mt-2 list-decimal space-y-1.5 pl-5">
+                <li>
+                  Abra{' '}
+                  <a className="text-gold-300 underline" href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noreferrer">
+                    esta página do Google
+                  </a>{' '}
+                  e entre com sua conta do Gmail.
+                </li>
+                <li>Se pedir, crie um projeto (qualquer nome, ex.: Barbearia).</li>
+                <li>Toque em <strong>Ativar</strong> (YouTube Data API v3).</li>
+                <li>
+                  Vá em <strong>Credenciais</strong>, toque em <strong>Criar credenciais</strong> e depois em <strong>Chave de API</strong>.
+                </li>
+                <li>Copie a chave (começa com AIza) e cole aqui. Depois toque em Salvar ajustes.</li>
+              </ol>
+              <p className="mt-2 text-xs text-cream/55">Dá umas 100 pesquisas por dia sem pagar nada. Colar link funciona sem chave.</p>
+            </details>
           </section>
 
           {error ? <ErrorBox message={error} /> : null}

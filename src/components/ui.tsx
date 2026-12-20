@@ -67,3 +67,14 @@ export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () =
     </div>
   );
 }
+
+/** Bolinha colorida + texto curto: o mesmo jeito de mostrar estado em todas as telas. */
+export function StatusDot({ tone, children, testId }: { tone: 'ok' | 'warn' | 'off' | 'accent'; children: ReactNode; testId?: string }) {
+  const color = { ok: 'bg-ok', warn: 'bg-warn', off: 'bg-cream/30', accent: 'bg-gold-500' }[tone];
+  return (
+    <span data-testid={testId} className="inline-flex items-center gap-1.5 text-sm font-semibold text-cream/80">
+      <span className={`size-2 rounded-full ${color}`} aria-hidden="true" />
+      {children}
+    </span>
+  );
+}

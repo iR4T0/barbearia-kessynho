@@ -4,17 +4,19 @@ import { CancelDialog, CloseQueueDialog, WalkinDialog } from '../components/admi
 import { DaySummaryCard } from '../components/admin/DaySummaryCard';
 import { SettingsDialog } from '../components/admin/SettingsDialog';
 import { TvSetupDialog } from '../components/admin/TvSetupDialog';
+import { MusicCard } from '../components/admin/MusicCard';
 import { NoticeCard } from '../components/admin/NoticeCard';
 import { HistoryPanel } from '../components/admin/HistoryPanel';
 import { StatCard } from '../components/admin/StatCard';
 import { TicketRow } from '../components/admin/TicketRow';
 import { useToast } from '../components/Toast';
-import { Card, ErrorBox, inputClass, LiveDot, StatusBadge } from '../components/ui';
+import { Card, ErrorBox, inputClass, LiveDot, StatusBadge, StatusDot } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
 import { useLiveData } from '../hooks/useLiveData';
 import {
   adminSetNextNumber,
   adminSetNotice,
+  adminGetSettings,
   adminAddWalkin,
   adminCallNext,
   adminCancelTicket,
@@ -99,6 +101,15 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
   const [closeOpen, setCloseOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [tvOpen, setTvOpen] = useState(false);
+  const [ytKey, setYtKey] = useState<string | null>(null);
+  const loadKey = () =>
+    adminGetSettings(shop.id)
+      .then((st) => setYtKey(st.youtube_api_key ?? null))
+      .catch(() => undefined);
+  useEffect(() => {
+    void loadKey();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shop.id]);
 
   const { data, error, loading, live, refresh } = useLiveData<AdminDashboard>({
     fetcher: () => adminDashboard(shop.id),
@@ -192,13 +203,13 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link to={`/b/${shop.slug}`} className="inline-flex min-h-10 items-center rounded-xl px-3 text-sm font-semibold text-gold-300 underline underline-offset-4">
+          <Link to={`/b/${shop.slug}`} className="inline-flex min-h-10 items-center rounded-xl px-3 text-sm font-semibold text-cream/75 hover:bg-white/5 hover:text-cream">
             Página do cliente
           </Link>
           <button
             type="button"
             onClick={() => setTvOpen(true)}
-            className="inline-flex min-h-10 items-center rounded-xl px-3 text-sm font-semibold text-gold-300 underline underline-offset-4"
+            className="inline-flex min-h-10 items-center rounded-xl px-3 text-sm font-semibold text-cream/75 hover:bg-white/5 hover:text-cream"
           >
             Colocar na TV
           </button>
@@ -206,14 +217,14 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
             href={`/b/${shop.slug}/qr`}
             target="_blank"
             rel="noopener"
-            className="inline-flex min-h-10 items-center rounded-xl px-3 text-sm font-semibold text-gold-300 underline underline-offset-4"
+            className="inline-flex min-h-10 items-center rounded-xl px-3 text-sm font-semibold text-cream/75 hover:bg-white/5 hover:text-cream"
           >
             QR Code
           </a>
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
-            className="inline-flex min-h-10 items-center rounded-xl px-3 text-sm font-semibold text-gold-300 underline underline-offset-4"
+            className="inline-flex min-h-10 items-center rounded-xl px-3 text-sm font-semibold text-cream/75 hover:bg-white/5 hover:text-cream"
           >
             Ajustes
           </button>
@@ -234,7 +245,7 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
         <StatCard label="Senha atual" value={formatTicketNumber(current?.number)} highlight testId="stat-current" />
       </section>
 
-      <div className="mt-5">
+      <div className="mt-5 grid items-start gap-5 lg:grid-cols-2">
         <NoticeCard
           notice={data.notice ?? null}
           busy={busy === 'notice-save' ? 'save' : busy === 'notice-clear' ? 'clear' : null}
@@ -246,13 +257,14 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
             )
           }
         />
+        <MusicCard shopId={shop.id} slug={shop.slug} apiKey={ytKey} onOpenSettings={() => setSettingsOpen(true)} />
       </div>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
         <div className="space-y-5">
           {/* Atendimento */}
           <Card>
-            <h2 className="font-display text-lg font-semibold text-gold-300">Atendimento</h2>
+            <h2 className="text-lg font-bold text-cream">Atendimento</h2>
             {current ? (
               <div className="mt-3 space-y-4" data-testid="current-card">
                 <div className="flex items-center gap-4">
@@ -320,10 +332,13 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
           {/* Controle da fila */}
           <Card>
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg font-semibold text-gold-300">Fila</h2>
-              <span data-testid="queue-status" className="text-sm font-semibold text-cream/80">
-                {status === 'open' ? '● Aberta' : status === 'paused' ? '● Pausada' : status === 'closed' ? '● Encerrada' : '○ Não aberta'}
-              </span>
+              <h2 className="text-lg font-bold text-cream">Fila</h2>
+              <StatusDot
+                testId="queue-status"
+                tone={status === 'open' ? 'ok' : status === 'paused' ? 'warn' : 'off'}
+              >
+                {status === 'open' ? 'Aberta' : status === 'paused' ? 'Pausada' : status === 'closed' ? 'Encerrada' : 'Não aberta'}
+              </StatusDot>
             </div>
 
             {!q && !data.weekday_allowed ? (
@@ -385,7 +400,7 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
         {/* Lista */}
         <Card className="self-start">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display text-lg font-semibold text-gold-300">Senhas</h2>
+            <h2 className="text-lg font-bold text-cream">Senhas</h2>
             <div role="tablist" aria-label="Filtro" className="flex flex-wrap gap-1.5">
               {filters.map((f) => (
                 <button
@@ -436,6 +451,7 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
         onSaved={() => {
           toast.show('Ajustes salvos.', 'success');
           void refresh();
+          void loadKey();
         }}
       />
 

@@ -12,6 +12,7 @@ import type {
   NotFound,
   PublicQueue,
   ShopNotice,
+  MusicState,
   TicketView,
 } from './types';
 
@@ -33,6 +34,9 @@ export const getPublicQueue = (slug: string) =>
 
 export const getTicketByToken = (token: string) =>
   rpc<TicketView | NotFound>('get_ticket_by_token', { p_token: token });
+
+export const tvMusicAdvance = (slug: string, version: number) =>
+  rpc<MusicState>('tv_music_advance', { p_slug: slug, p_version: version });
 
 export const withdrawTicket = (token: string) =>
   rpc<TicketView>('withdraw_ticket_by_token', { p_token: token });
@@ -60,6 +64,9 @@ export const adminSetNextNumber = (shopId: string, next: number, renumber: boole
   rpc('admin_set_next_number', { p_shop: shopId, p_next: next, p_renumber: renumber });
 export const adminSetNotice = (shopId: string, text: string) =>
   rpc<ShopNotice | null>('admin_set_notice', { p_shop: shopId, p_text: text });
+export type MusicAction = 'add' | 'remove' | 'play' | 'pause' | 'resume' | 'next' | 'prev' | 'clear' | 'volume';
+export const adminMusic = (shopId: string, action: MusicAction, payload: Record<string, unknown> = {}) =>
+  rpc<MusicState>('admin_music', { p_shop: shopId, p_action: action, p_payload: payload });
 export const adminPauseQueue = (shopId: string) => rpc('admin_pause_queue', { p_shop: shopId });
 export const adminResumeQueue = (shopId: string) => rpc('admin_resume_queue', { p_shop: shopId });
 export const adminCloseQueue = (shopId: string) => rpc('admin_close_queue', { p_shop: shopId });
