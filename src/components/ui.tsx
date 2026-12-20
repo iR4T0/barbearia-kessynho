@@ -3,32 +3,31 @@ import type { TicketSource, TicketStatus } from '../lib/types';
 import { STATUS_LABEL } from '../lib/queueLogic';
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-2xl border border-white/8 bg-graphite-800/90 p-5 shadow-lg ${className}`}>{children}</section>;
+  return <section className={`rounded-[20px] border border-white/[0.06] bg-graphite-800/70 p-5 sm:p-6 ${className}`}>{children}</section>;
 }
 
-const STATUS_STYLE: Record<TicketStatus, string> = {
-  waiting: 'bg-warn/15 text-warn border-warn/40',
-  called: 'bg-gold-500/20 text-gold-300 border-gold-400/60',
-  in_service: 'bg-gold-500/20 text-gold-300 border-gold-400/60',
-  done: 'bg-ok/15 text-ok border-ok/40',
-  skipped: 'bg-white/5 text-cream/70 border-white/20',
-  cancelled: 'bg-danger/10 text-danger border-danger/40',
+// Estado da senha: bolinha + texto, sem selo colorido.
+const STATUS_STYLE: Record<TicketStatus, { dot: string; text: string }> = {
+  waiting: { dot: 'bg-cream/35', text: 'text-cream/70' },
+  called: { dot: 'bg-gold-500', text: 'text-gold-300' },
+  in_service: { dot: 'bg-gold-500', text: 'text-gold-300' },
+  done: { dot: 'bg-ok', text: 'text-ok' },
+  skipped: { dot: 'bg-cream/20', text: 'text-cream/50' },
+  cancelled: { dot: 'bg-danger', text: 'text-danger' },
 };
 
 export function StatusBadge({ status }: { status: TicketStatus }) {
+  const st = STATUS_STYLE[status];
   return (
-    <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${STATUS_STYLE[status]}`}>
+    <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${st.text}`}>
+      <span className={`size-1.5 rounded-full ${st.dot}`} aria-hidden="true" />
       {STATUS_LABEL[status]}
     </span>
   );
 }
 
 export function SourceBadge({ source }: { source: TicketSource }) {
-  return (
-    <span className="inline-flex items-center rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-xs font-medium text-cream/70">
-      {source === 'online' ? 'Online' : 'Presencial'}
-    </span>
-  );
+  return <span className="text-cream/55">{source === 'online' ? 'Online' : 'Presencial'}</span>;
 }
 
 export function Field({ label, hint, children, htmlFor }: { label: string; hint?: string; children: ReactNode; htmlFor: string }) {
@@ -44,7 +43,7 @@ export function Field({ label, hint, children, htmlFor }: { label: string; hint?
 }
 
 export const inputClass =
-  'block min-h-12 w-full rounded-xl border border-white/12 bg-ink px-4 text-base text-cream placeholder:text-cream/35 focus:border-gold-400 focus:outline-2 focus:outline-gold-400/40';
+  'block min-h-12 w-full rounded-xl border border-white/10 bg-ink/70 px-4 text-base text-cream placeholder:text-cream/35 focus:border-gold-400 focus:outline-2 focus:outline-gold-400/40';
 
 export function LiveDot({ live }: { live: boolean }) {
   return (

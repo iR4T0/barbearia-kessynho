@@ -14,10 +14,10 @@ interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
 const VARIANT: Record<Variant, string> = {
   gold:
     'bg-gold-500 text-white hover:bg-gold-600',
-  outline: 'border border-cream/30 text-cream hover:bg-white/5',
-  danger: 'border border-danger/60 text-danger hover:bg-danger/10',
-  ghost: 'text-cream/80 hover:bg-white/5',
-  dark: 'bg-graphite-700 text-cream hover:bg-graphite-600 border border-white/5',
+  outline: 'border border-white/15 text-cream hover:border-white/30 hover:bg-white/[0.04]',
+  danger: 'border border-danger/35 text-danger hover:bg-danger/10',
+  ghost: 'text-cream/75 hover:bg-white/[0.06] hover:text-cream',
+  dark: 'bg-white/[0.06] text-cream hover:bg-white/10',
 };
 
 const SIZE: Record<Size, string> = {

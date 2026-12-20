@@ -21,33 +21,43 @@ export function TicketRow({ ticket: t, busy, shopName, onSkip, onCancel, onResto
   return (
     <li
       data-testid={`ticket-row-${t.number}`}
-      className={`rounded-xl border p-3 ${t.status === 'called' || t.status === 'in_service' ? 'border-gold-500/50 bg-gold-500/5' : 'border-white/8 bg-graphite-800'}`}
+      className={`flex flex-col gap-3 py-3.5 sm:flex-row sm:items-center ${
+        t.status === 'called' || t.status === 'in_service' ? '-mx-3 rounded-xl bg-gold-500/[0.08] px-3' : ''
+      }`}
     >
-      <div className="flex items-start gap-3">
-        <span className="font-display text-3xl font-semibold leading-none text-gold-300">{formatTicketNumber(t.number)}</span>
+      <div className="flex min-w-0 flex-1 items-start gap-3.5">
+        <span
+          className={`w-[3.2ch] shrink-0 font-display text-[1.75rem] leading-none tabular-nums ${
+            t.status === 'called' || t.status === 'in_service' ? 'text-gold-400' : live ? 'text-cream' : 'text-cream/40'
+          }`}
+        >
+          {formatTicketNumber(t.number)}
+        </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="truncate text-base font-semibold text-cream">{t.name}</span>
             <StatusBadge status={t.status} />
             {t.service ? <span className="text-sm font-semibold text-cream/80" data-testid={`ticket-service-${t.number}`}>{t.service}</span> : null}
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-cream/60">
-            <span>Emitida às {formatTime(t.issued_at)}</span>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-cream/55">
+            <span>{formatTime(t.issued_at)}</span>
+            <span aria-hidden="true">·</span>
             <SourceBadge source={t.source} />
             {t.phone ? (
-              <a href={wa ?? undefined} target="_blank" rel="noopener noreferrer" className="font-medium text-gold-300 underline underline-offset-2">
-                {formatStoredPhone(t.phone)}
-              </a>
-            ) : (
-              <span>sem telefone</span>
-            )}
+              <>
+                <span aria-hidden="true">·</span>
+                <a href={wa ?? undefined} target="_blank" rel="noopener noreferrer" className="font-medium text-gold-300 underline underline-offset-2">
+                  {formatStoredPhone(t.phone)}
+                </a>
+              </>
+            ) : null}
             {t.status === 'cancelled' && t.cancel_reason ? <span className="text-danger">({t.cancel_reason})</span> : null}
           </div>
         </div>
       </div>
 
       {live ? (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1.5 pl-[calc(3.2ch+0.875rem)] sm:shrink-0 sm:pl-0">
           {t.status === 'waiting' ? (
             <Button size="sm" variant="outline" disabled={busy} onClick={() => onSkip(t)}>
               Pular
@@ -59,7 +69,7 @@ export function TicketRow({ ticket: t, busy, shopName, onSkip, onCancel, onResto
             </Button>
           ) : null}
           {t.status !== 'in_service' && t.status !== 'called' ? (
-            <Button size="sm" variant="danger" disabled={busy} onClick={() => onCancel(t)}>
+            <Button size="sm" variant="ghost" className="!text-danger" disabled={busy} onClick={() => onCancel(t)}>
               Cancelar
             </Button>
           ) : null}

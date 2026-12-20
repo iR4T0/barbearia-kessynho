@@ -397,7 +397,7 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
                 </Button>
               ) : null}
               {status === 'open' ? (
-                <Button size="lg" full variant="outline" disabled={isBusy} loading={busy === 'pause'} onClick={() => setPauseOpen(true)}>
+                <Button size="md" full variant="dark" disabled={isBusy} loading={busy === 'pause'} onClick={() => setPauseOpen(true)}>
                   Pausar fila
                 </Button>
               ) : null}
@@ -416,11 +416,11 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
                   Retomar fila
                 </Button>
               ) : null}
-              <Button size="lg" full variant="outline" disabled={isBusy || (status !== 'open' && status !== 'paused')} onClick={() => setWalkinOpen(true)}>
+              <Button size="md" full variant="dark" disabled={isBusy || (status !== 'open' && status !== 'paused')} onClick={() => setWalkinOpen(true)}>
                 Adicionar cliente presencial
               </Button>
               {status === 'open' || status === 'paused' ? (
-                <Button size="md" full variant="danger" disabled={isBusy} onClick={() => setCloseOpen(true)}>
+                <Button size="sm" variant="ghost" className="mx-auto mt-1 !text-danger" disabled={isBusy} onClick={() => setCloseOpen(true)}>
                   Encerrar expediente
                 </Button>
               ) : null}
@@ -432,7 +432,7 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
         <Card className="self-start">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-bold text-cream">Senhas</h2>
-            <div role="tablist" aria-label="Filtro" className="flex flex-wrap gap-1.5">
+            <div role="tablist" aria-label="Filtro" className="flex flex-wrap gap-0.5 rounded-xl bg-ink/60 p-1">
               {filters.map((f) => (
                 <button
                   key={f.id}
@@ -440,7 +440,7 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
                   type="button"
                   aria-selected={filter === f.id}
                   onClick={() => setFilter(f.id)}
-                  className={`rounded-full border px-3 py-1 text-xs font-semibold ${filter === f.id ? 'border-gold-400 bg-gold-500/20 text-gold-200' : 'border-white/12 text-cream/65'}`}
+                  className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${filter === f.id ? 'bg-white/10 text-cream' : 'text-cream/55 hover:text-cream/80'}`}
                 >
                   {f.label} ({f.n})
                 </button>
@@ -451,7 +451,7 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
           {visible.length === 0 ? (
             <p className="py-8 text-center text-sm text-cream/55">Nenhuma senha aqui.</p>
           ) : (
-            <ul className="mt-4 space-y-2.5" data-testid="ticket-list">
+            <ul className="mt-3 divide-y divide-white/[0.06]" data-testid="ticket-list">
               {visible.map((t) => (
                 <TicketRow
                   key={t.id}
@@ -564,7 +564,7 @@ function StartNumberField({
   const tooLow = hasTickets && !renumber && valid && n < initial;
   const unchanged = renumber ? n === firstNumber : n === initial;
   return (
-    <div className="rounded-xl bg-white/5 p-3">
+    <div className="pb-2">
       <label htmlFor="start-number" className="block text-sm font-semibold text-cream">
         {hasTickets ? 'Próxima senha' : 'Primeira senha de hoje'}
       </label>
