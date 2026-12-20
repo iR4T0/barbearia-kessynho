@@ -179,16 +179,31 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
         (dir === 'r' ? row[0] : row[row.length - 1])?.focus();
       }
     };
-    // Setinha do controle (modo mouse) passando por cima de um botão já seleciona ele.
-    const onOver = (e: MouseEvent) => {
-      const b = (e.target as HTMLElement | null)?.closest?.('[data-tv-btn]') as HTMLElement | null;
+    // Setinha do controle (navegador da TV em modo mouse): o botão mais perto da setinha
+    // fica selecionado, sem precisar mirar em cima. O OK em qualquer lugar aperta esse botão.
+    const visibleBtns = () => Array.from(document.querySelectorAll<HTMLElement>('[data-tv-btn]')).filter((b) => b.offsetParent !== null);
+    const onMove = (e: MouseEvent) => {
+      const b = magnetTarget(e.clientX, e.clientY, visibleBtns(), window.innerHeight * 0.3);
       if (b && document.activeElement !== b) b.focus();
     };
+    const onClick = (e: MouseEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t?.closest?.('button, a, input, textarea, select, [data-tv-btn], [data-nav]')) return;
+      const b = magnetTarget(e.clientX, e.clientY, visibleBtns(), window.innerHeight * 0.3)
+        ?? (document.activeElement?.matches?.('[data-tv-btn]') ? (document.activeElement as HTMLElement) : null);
+      if (!b) return;
+      e.preventDefault();
+      e.stopPropagation();
+      b.focus();
+      b.click();
+    };
     window.addEventListener('keydown', onKey);
-    window.addEventListener('mouseover', onOver);
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('click', onClick, true);
     return () => {
       window.removeEventListener('keydown', onKey);
-      window.removeEventListener('mouseover', onOver);
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('click', onClick, true);
     };
   }, [soundOn, searchOpen]);
 
@@ -362,7 +377,19 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
     const c = e.keyCode;
     const hasSongs = !!musicState && musicState.queue.length > 0;
     let act: (() => void) | null = null;
-    if (k === 'ColorF0Red' || c === 403) act = () => void remoteCall('call_next');
+    // Teclas de número do controle (chegam à página mesmo com a setinha ligada).
+    const digit = /^[0-9]$/.test(k) ? Number(k) : c >= 48 && c <= 57 ? c - 48 : c >= 96 && c <= 105 ? c - 96 : -1;
+    const vol = musicState?.volume ?? 70;
+    if (digit === 1) act = () => void remoteCall('call_next');
+    else if (digit === 2) act = (q?.current_number != null) ? () => void remoteCall('recall') : null;
+    else if (digit === 3) act = (q?.current_number != null) ? () => void remoteCall('no_show') : null;
+    else if (digit === 0) act = () => setSearchOpen(true);
+    else if (hasSongs && digit === 5) act = () => void remoteCall(musicState!.playing ? 'pause' : 'resume');
+    else if (hasSongs && digit === 4) act = () => void remoteCall(musicRadio ? 'back' : 'prev');
+    else if (hasSongs && digit === 6) act = () => void remoteCall(musicRadio ? 'skip' : 'next');
+    else if (hasSongs && digit === 7) act = () => void remoteCall('volume', { value: Math.max(0, vol - 10) });
+    else if (hasSongs && digit === 9) act = () => void remoteCall('volume', { value: Math.min(100, vol + 10) });
+    else if (k === 'ColorF0Red' || c === 403) act = () => void remoteCall('call_next');
     else if (k === 'ColorF1Green' || c === 404) act = (q?.current_number != null) ? () => void remoteCall('recall') : null;
     else if (k === 'ColorF2Yellow' || c === 405) act = (q?.current_number != null) ? () => void remoteCall('no_show') : null;
     else if (k === 'ColorF3Blue' || c === 406) act = () => setSearchOpen(true);
@@ -428,7 +455,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
                 onClick={() => void remoteCall('call_next')}
                 className="bg-white text-ink rounded-full px-[1.1vw] py-[calc(var(--u)*0.8)] text-[length:calc(var(--u)*2)] font-semibold outline-none focus:ring-[length:calc(var(--u)*0.5)] focus:ring-white focus:ring-offset-[length:calc(var(--u)*0.3)] focus:ring-offset-ink disabled:opacity-60"
               >
-                <KeyDot color="#d62839" />
+                <KeyDot color="#d62839" n={1} />
                 Chamar próximo
               </button>
               {hasCurrent ? (
@@ -440,7 +467,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
                   onClick={() => void remoteCall('recall')}
                   className="bg-white/[0.1] text-cream rounded-full px-[1.1vw] py-[calc(var(--u)*0.8)] text-[length:calc(var(--u)*2)] font-semibold outline-none focus:ring-[length:calc(var(--u)*0.5)] focus:ring-white focus:ring-offset-[length:calc(var(--u)*0.3)] focus:ring-offset-ink disabled:opacity-60"
                 >
-                  <KeyDot color="#2fa84f" />
+                  <KeyDot color="#2fa84f" n={2} />
                   Chamar de novo
                 </button>
               ) : null}
@@ -453,7 +480,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
                   onClick={() => void remoteCall('no_show')}
                   className="bg-white/[0.1] text-cream rounded-full px-[1.1vw] py-[calc(var(--u)*0.8)] text-[length:calc(var(--u)*2)] font-semibold outline-none focus:ring-[length:calc(var(--u)*0.5)] focus:ring-white focus:ring-offset-[length:calc(var(--u)*0.3)] focus:ring-offset-ink disabled:opacity-60"
                 >
-                  <KeyDot color="#e6c229" />
+                  <KeyDot color="#e6c229" n={3} dark />
                   Não veio
                 </button>
               ) : null}
@@ -467,7 +494,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
               onClick={() => setSearchOpen(true)}
               className="flex items-center gap-[0.6vw] rounded-full bg-gold-500 px-[1.1vw] py-[calc(var(--u)*0.8)] text-[length:calc(var(--u)*2)] font-semibold text-white outline-none focus:ring-[length:calc(var(--u)*0.5)] focus:ring-white focus:ring-offset-[length:calc(var(--u)*0.3)] focus:ring-offset-ink"
             >
-              <KeyDot color="#2f6fd6" ring />
+              <KeyDot color="#2f6fd6" n={0} ring />
               Pesquisar música
             </button>
           ) : null}
@@ -515,6 +542,9 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
                 <button type="button" data-tv-btn data-testid="tv-music-skip" aria-label="Pular música" aria-disabled={remoteBusy} onClick={() => void remoteCall(musicRadio ? 'skip' : 'next')} className={`${musicBtn} size-[calc(var(--u)*11)]`}>
                   <svg viewBox="0 0 24 24" className="size-1/2" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z" /></svg>
                 </button>
+                <span className="absolute bottom-[calc(var(--u)*3.6)] left-[2vw] text-[length:calc(var(--u)*2)] font-semibold text-white/80" data-testid="tv-keys-hint">
+                  Números do controle: 4 volta · 5 pausa · 6 pula · 7 e 9 volume
+                </span>
                 <div className="absolute bottom-[calc(var(--u)*2.5)] right-[2vw] flex items-center gap-[0.8vw]">
                   <button type="button" data-tv-btn data-testid="tv-vol-down" aria-label="Diminuir volume" aria-disabled={remoteBusy} onClick={() => void remoteCall('volume', { value: Math.max(0, musicState.volume - 10) })} className={`${musicBtn} size-[calc(var(--u)*7)] text-[length:calc(var(--u)*4)] font-bold`}>
                     −
@@ -785,8 +815,34 @@ function nearest(from: HTMLElement, all: HTMLElement[], dir: 'l' | 'r' | 'u' | '
 }
 
 /** Bolinha da cor da tecla do controle que faz a mesma coisa (vermelho, verde, amarelo, azul). */
-function KeyDot({ color, ring = false }: { color: string; ring?: boolean }) {
-  return <span aria-hidden="true" className="mr-[0.5vw] inline-block size-[calc(var(--u)*1.3)] rounded-full align-middle" style={{ background: color, boxShadow: ring ? "0 0 0 2px #fff" : undefined }} />;
+/** Bolinha com a cor da tecla do controle e o número que também aperta o botão. */
+function KeyDot({ color, n, dark = false, ring = false }: { color: string; n: number; dark?: boolean; ring?: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`mr-[0.5vw] inline-grid size-[calc(var(--u)*2.4)] place-items-center rounded-full align-middle text-[length:calc(var(--u)*1.5)] font-bold leading-none ${dark ? 'text-ink' : 'text-white'}`}
+      style={{ background: color, boxShadow: ring ? '0 0 0 2px #fff' : undefined }}
+    >
+      {n}
+    </span>
+  );
+}
+
+/** Botão mais perto da setinha (distância até a borda), dentro do raio; em cima dele vale 0. */
+function magnetTarget(x: number, y: number, btns: HTMLElement[], radius: number): HTMLElement | null {
+  let best: HTMLElement | null = null;
+  let bestD = radius;
+  for (const b of btns) {
+    const r = b.getBoundingClientRect();
+    const dx = Math.max(r.left - x, 0, x - r.right);
+    const dy = Math.max(r.top - y, 0, y - r.bottom);
+    const d = Math.hypot(dx, dy);
+    if (d <= bestD) {
+      bestD = d;
+      best = b;
+    }
+  }
+  return best;
 }
 
 const musicBtn =
@@ -820,7 +876,14 @@ function utter(synth: SpeechSynthesis, text: string) {
  * Libera a voz: o Chrome (e a maioria dos navegadores de TV) só deixa falar depois
  * que a página falou uma vez durante um toque ou tecla. Chamar no "Aperte OK".
  */
+/** No app da barbearia para Android TV, a voz vem do próprio aparelho (o WebView não tem voz). */
+function appVoice(): { speak: (t: string) => void } | null {
+  const v = (window as unknown as { AndroidTTS?: { speak: (t: string) => void } }).AndroidTTS;
+  return v && typeof v.speak === 'function' ? v : null;
+}
+
 function unlockSpeech(text: string) {
+  if (appVoice()) return; // o app não precisa liberar a voz
   try {
     const synth = window.speechSynthesis;
     if (!synth) return;
@@ -835,6 +898,15 @@ function unlockSpeech(text: string) {
 
 /** Fala o texto em português, se o aparelho tiver voz. Repete uma vez, como nos painéis de senha. */
 function speak(text: string) {
+  const app = appVoice();
+  if (app) {
+    try {
+      app.speak(text);
+      return;
+    } catch {
+      /* cai na voz do navegador */
+    }
+  }
   try {
     const synth = window.speechSynthesis;
     if (!synth) return;

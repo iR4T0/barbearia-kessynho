@@ -641,6 +641,28 @@ try {
     await setTime('2027-01-30 08:30:00-03');
     await TV.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ColorF0Red', keyCode: 403 })));
     await TV.waitForFunction((a) => (document.querySelector('[data-testid="tv-current"]')?.textContent ?? '').trim() !== a, antes2, RT);
+    await TV.getByTestId('tv-call').waitFor({ state: 'detached', timeout: 12000 }).catch(() => undefined);
+    // Navegador em modo setinha: o botão mais perto fica selecionado sem mirar, e o OK aperta ele
+    const magBox = await TV.getByTestId('tv-search-open').boundingBox();
+    const px = magBox.x + magBox.width / 2;
+    const py = magBox.y + magBox.height + 40;
+    await TV.mouse.move(px - 30, py + 5);
+    await TV.mouse.move(px, py, { steps: 3 });
+    eq(await TV.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'tv-search-open', 'setinha perto seleciona o botão');
+    await shot(TV, '65-tv-setinha-ima');
+    await TV.mouse.click(px, py);
+    await TV.getByTestId('tv-search').getByLabel('Nome do cantor ou da música').waitFor(RT);
+    await TV.waitForTimeout(300);
+    await TV.keyboard.press('Escape');
+    await TV.getByTestId('tv-search').waitFor({ state: 'detached', timeout: 5000 });
+    // Teclas de número: 5 volta a tocar a música, 1 chama o próximo
+    await TV.locator('body').focus().catch(() => undefined);
+    await TV.keyboard.press('5');
+    await TV.getByRole('button', { name: 'Pausar', exact: true }).waitFor({ state: 'attached', timeout: 15000 });
+    const antes3 = (await TV.getByTestId('tv-current').innerText()).trim();
+    await setTime('2027-01-30 08:35:00-03');
+    await TV.keyboard.press('1');
+    await TV.waitForFunction((a) => (document.querySelector('[data-testid="tv-current"]')?.textContent ?? '').trim() !== a, antes3, RT);
   });
 
   await step('Painel no celular (360 px): nada vaza para o lado, atalhos arrumados e código da TV à vista', async () => {

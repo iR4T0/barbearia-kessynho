@@ -61,6 +61,19 @@ export function TvSearch({ slug, radio, onClose, onChanged }: { slug: string; ra
       });
   }, [step, slug, code]);
 
+  // Voltar fecha a pesquisa mesmo com o foco fora dela (ex.: aberta pela setinha do navegador).
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (box.current?.contains(document.activeElement)) return;
+      if (BACK_KEYS.has(e.key) || BACK_CODES.has(e.keyCode)) {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   // Foco inicial no campo certo (o teclado da TV abre ao focar).
   useEffect(() => {
     const el = box.current?.querySelector<HTMLElement>('[data-nav-first]');
