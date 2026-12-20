@@ -3,6 +3,7 @@ import { Button } from '../components/Button';
 import { CancelDialog, CloseQueueDialog, WalkinDialog } from '../components/admin/Dialogs';
 import { DaySummaryCard } from '../components/admin/DaySummaryCard';
 import { SettingsDialog } from '../components/admin/SettingsDialog';
+import { TvSetupDialog } from '../components/admin/TvSetupDialog';
 import { NoticeCard } from '../components/admin/NoticeCard';
 import { HistoryPanel } from '../components/admin/HistoryPanel';
 import { StatCard } from '../components/admin/StatCard';
@@ -97,6 +98,7 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
   const [cancelTarget, setCancelTarget] = useState<AdminTicket | null>(null);
   const [closeOpen, setCloseOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [tvOpen, setTvOpen] = useState(false);
 
   const { data, error, loading, live, refresh } = useLiveData<AdminDashboard>({
     fetcher: () => adminDashboard(shop.id),
@@ -193,14 +195,13 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
           <Link to={`/b/${shop.slug}`} className="inline-flex min-h-10 items-center rounded-xl px-3 text-sm font-semibold text-gold-300 underline underline-offset-4">
             Página do cliente
           </Link>
-          <a
-            href={`/b/${shop.slug}/tv`}
-            target="_blank"
-            rel="noopener"
+          <button
+            type="button"
+            onClick={() => setTvOpen(true)}
             className="inline-flex min-h-10 items-center rounded-xl px-3 text-sm font-semibold text-gold-300 underline underline-offset-4"
           >
-            Tela da TV
-          </a>
+            Colocar na TV
+          </button>
           <a
             href={`/b/${shop.slug}/qr`}
             target="_blank"
@@ -427,6 +428,7 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
         <HistoryPanel shopId={shop.id} refreshKey={data} />
       </div>
 
+      <TvSetupDialog open={tvOpen} slug={shop.slug} onClose={() => setTvOpen(false)} />
       <SettingsDialog
         open={settingsOpen}
         shopId={shop.id}

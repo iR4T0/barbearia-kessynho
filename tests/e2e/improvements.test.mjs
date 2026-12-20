@@ -59,7 +59,7 @@ try {
   await setTime('2027-01-23 09:00:00-03'); // sábado novo
   admin = await newPage(desktop);
 
-  await step('Barbeiro entra e abre a fila do novo sábado; painel tem o link "Tela da TV"', async () => {
+  await step('Barbeiro entra e abre a fila do novo sábado; painel tem o passo a passo "Colocar na TV"', async () => {
     await admin.goto(`${BASE}/admin/login`);
     await admin.getByLabel('E-mail').fill('barbeiro@teste.local');
     await admin.getByLabel('Senha', { exact: true }).fill('senha-de-teste');
@@ -67,8 +67,12 @@ try {
     await admin.waitForURL('**/admin');
     await admin.getByRole('button', { name: 'Abrir fila' }).click();
     await admin.getByTestId('queue-status').getByText('Aberta').waitFor();
-    const href = await admin.getByRole('link', { name: 'Tela da TV' }).getAttribute('href');
-    eq(href, `/b/${SLUG}/tv`, 'link da TV');
+    await admin.getByRole('button', { name: 'Colocar na TV' }).click();
+    const addr = (await admin.getByTestId('tv-address').innerText()).trim();
+    eq(addr, `${BASE.replace(/^https?:\/\//, '')}/tv`, 'endereço curto da TV');
+    eq(await admin.getByRole('dialog').getByRole('link', { name: 'Abrir a tela' }).getAttribute('href'), '/tv', 'link da TV');
+    await shot(admin, '33-admin-colocar-na-tv');
+    await admin.keyboard.press('Escape');
   });
 
   await step('Painel tem o link "QR Code" que abre o cartaz para imprimir', async () => {
@@ -89,12 +93,16 @@ try {
   await step('Tela da TV abre com fila vazia, botão de ativar som e endereço para os clientes', async () => {
     await TV.goto(`${BASE}/tv`);
     await TV.getByTestId('tv-current').waitFor();
-    eq((await TV.getByTestId('tv-current').innerText()).trim(), '—', 'sem senha chamada');
+    eq((await TV.getByTestId('tv-current').innerText()).trim(), 'Já vamos chamar', 'sem senha chamada');
     await TV.getByText('Ninguém aguardando.').waitFor();
-    await TV.getByRole('button', { name: 'Ativar som e tela cheia' }).waitFor();
+    await TV.getByTestId('tv-qr').getByRole('img', { name: /QR Code/ }).waitFor();
     if (!(await text(TV)).includes('Pegue sua senha pelo celular')) throw new Error('falta o endereço para os clientes');
-    await TV.getByRole('button', { name: 'Ativar som e tela cheia' }).click();
-    await TV.getByRole('button', { name: 'Ativar som e tela cheia' }).waitFor({ state: 'detached' });
+    const okBtn = TV.getByRole('button', { name: /Aperte OK no controle/ });
+    await okBtn.waitFor();
+    await shot(TV, '49-tv-antes-do-ok');
+    // Controle remoto: qualquer tecla (OK) libera som e tela cheia
+    await TV.keyboard.press('Enter');
+    await okBtn.waitFor({ state: 'detached' });
     await shot(TV, '50-tv-vazia');
   });
 
@@ -194,9 +202,12 @@ try {
 
   await step('CHAMAR PRÓXIMO: TV mostra 002 em destaque, sem recarregar', async () => {
     await admin.getByRole('button', { name: 'Chamar próximo' }).click();
-    await TV.locator('[data-testid="tv-current"]', { hasText: '002' }).waitFor(RT);
-    await TV.locator('.tv-flash').waitFor(RT);
-    await TV.getByText('Dirija-se à cadeira').waitFor();
+    await TV.getByTestId('tv-call').getByText('002').waitFor(RT);
+    await TV.waitForTimeout(600);
+    await shot(TV, '56-tv-chamada-tela-cheia');
+    await TV.getByTestId('tv-call').waitFor({ state: 'detached', timeout: 12000 });
+    eq((await TV.getByTestId('tv-current').innerText()).trim(), '002', 'senha atual na TV');
+    await TV.getByText('Pode vir para a cadeira').waitFor();
     await shot(TV, '55-tv-chamando');
   });
 
@@ -288,6 +299,7 @@ try {
     eq((await p.getByTestId('notice-banner').innerText()).includes('Volto às 13h'), true, 'recado na página do cliente');
     await shot(p, '31-cliente-recado');
     await TV.getByTestId('tv-notice').getByText('Volto às 13h').waitFor({ timeout: 15000 });
+    await TV.getByTestId('tv-call').waitFor({ state: 'detached', timeout: 12000 });
     await shot(TV, '32-tv-recado');
     await admin.getByRole('button', { name: 'Apagar' }).click();
     await admin.getByText('Recado apagado.').waitFor();

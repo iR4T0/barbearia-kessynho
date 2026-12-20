@@ -72,6 +72,7 @@ fs.writeFileSync(path.join(out, 'app.css'), fontCss + compiler.build([...candida
 
 fs.copyFileSync(path.join(root, 'public/logo.svg'), path.join(out, 'logo.svg'));
 fs.copyFileSync(path.join(root, 'public/favicon.svg'), path.join(out, 'favicon.svg'));
+for (const f of ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'manifest.webmanifest']) fs.copyFileSync(path.join(root, 'public', f), path.join(out, f));
 fs.writeFileSync(
   path.join(out, 'index.html'),
   `<!doctype html><html lang="pt-BR"><head><meta charset="UTF-8"/>

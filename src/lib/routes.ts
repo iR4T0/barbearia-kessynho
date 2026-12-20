@@ -16,7 +16,8 @@ export function matchRoute(pathname: string): Route {
   if (path === '/') return { name: 'home' };
   if (path === '/admin') return { name: 'admin' };
   if (path === '/admin/login') return { name: 'adminLogin' };
-  if (path === '/tv') return { name: 'tv', slug: null };
+  // Digitado no controle da TV: aceita /TV, /Tv etc.
+  if (path.toLowerCase() === '/tv') return { name: 'tv', slug: null };
   if (path === '/qr') return { name: 'qr', slug: null };
 
   const qr = path.match(/^\/b\/([a-z0-9]+(?:-[a-z0-9]+)*)\/qr$/);
