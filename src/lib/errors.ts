@@ -20,6 +20,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   INVALID_INSTAGRAM: 'Instagram inválido. Use só o nome, sem espaços, por exemplo kessynho07.',
   INVALID_HOURS_NOTE: 'Horário de funcionamento: use de 2 a 120 letras, ou deixe em branco.',
   INVALID_YOUTUBE: 'Cole um link do YouTube (vídeo ou playlist), ou deixe em branco.',
+  NO_CURRENT_TICKET: 'Não tem ninguém chamado agora.',
+  INVALID_TV_CODE: 'Código errado. Confira no painel do barbeiro, em "Colocar na TV".',
   INVALID_YOUTUBE_KEY: 'Essa chave do YouTube não parece certa. Copie de novo (começa com AIza).',
   INVALID_VIDEO: 'Não deu para usar esse vídeo. Tente outro.',
   MUSIC_QUEUE_FULL: 'A fila de músicas está cheia (100). Tire algumas antes.',

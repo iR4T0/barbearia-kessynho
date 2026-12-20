@@ -36,6 +36,11 @@ export const getPublicQueue = (slug: string) =>
 export const getTicketByToken = (token: string) =>
   rpc<TicketView | NotFound>('get_ticket_by_token', { p_token: token });
 
+/** Controle remoto da TV: com o código do painel, pesquisa e toca música pela própria TV. */
+export type TvRemoteAction = 'check' | 'call_next' | 'recall' | 'add' | 'skip' | 'back' | 'next' | 'prev' | 'pause' | 'resume' | 'volume';
+export const tvRemote = <T = MusicState>(slug: string, code: string, action: TvRemoteAction, payload: Record<string, unknown> = {}) =>
+  rpc<T>('tv_remote', { p_slug: slug, p_code: code, p_action: action, p_payload: payload });
+
 export const tvMusicAdvance = (slug: string, version: number) =>
   rpc<MusicState>('tv_music_advance', { p_slug: slug, p_version: version });
 

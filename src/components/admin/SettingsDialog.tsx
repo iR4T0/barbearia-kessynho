@@ -31,7 +31,7 @@ interface Form {
 }
 
 /** Ajustes que o próprio barbeiro muda: dias da fila, limites e informações da página. */
-export function SettingsDialog({ open, shopId, onClose, onSaved }: { open: boolean; shopId: string; onClose: () => void; onSaved: () => void }) {
+export function SettingsDialog({ open, shopId, onClose, onSaved }: { open: boolean; shopId: string; onClose: () => void; onSaved: (youtubeKey: string | null) => void }) {
   const [form, setForm] = useState<Form | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -76,7 +76,7 @@ export function SettingsDialog({ open, shopId, onClose, onSaved }: { open: boole
       const { services: _ignored, ...rest } = form;
       await adminSaveSettings(shopId, rest);
       await adminSaveServices(shopId, items);
-      onSaved();
+      onSaved(rest.youtube_api_key || null);
       onClose();
     } catch (err) {
       setError(friendlyMessage(err));

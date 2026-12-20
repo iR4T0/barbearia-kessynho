@@ -54,6 +54,8 @@ export interface PublicQueue {
     id: string;
     date: string;
     current_number: number | null;
+    /** Nome de quem foi chamado (só o atual; quem aguarda não aparece). */
+    current_name?: string | null;
     waiting_count: number;
     issued_count: number;
     done_count: number;
@@ -100,6 +102,8 @@ export interface AdminSettings {
   tv_youtube?: string | null;
   youtube_api_key?: string | null;
   services?: Service[];
+  /** Código que a TV pede para pesquisar música pelo controle. */
+  tv_code?: string;
 }
 
 export interface NotFound {

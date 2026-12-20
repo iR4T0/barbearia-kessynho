@@ -231,6 +231,8 @@ try {
   await step('CHAMAR PRÓXIMO: TV mostra 002 em destaque, sem recarregar', async () => {
     await admin.getByRole('button', { name: 'Chamar próximo' }).click();
     await TV.getByTestId('tv-call').getByText('002').waitFor(RT);
+    // Nome de quem foi chamado aparece junto (só o atual)
+    await TV.getByTestId('tv-call-name').getByText('Bruno').waitFor(RT);
     // Som: toca o "dim-dom" e fala a senha
     await TV.waitForFunction(() => window.__spoken.includes('Senha 2. Pode vir para a cadeira.'), null, RT);
     if (!(await TV.evaluate(() => window.__chimes)) ) throw new Error('não tocou o aviso');
@@ -380,6 +382,8 @@ try {
     // Coloca a chave nos Ajustes
     await admin.getByRole('button', { name: 'Ajustes', exact: true }).click();
     const dlg = admin.getByRole('dialog');
+    // Espera os Ajustes carregarem (senão o valor salvo volta por cima do que foi digitado)
+    await admin.waitForFunction((el) => el.value === '2', await dlg.getByLabel('Limite de senhas pelo celular por dia').elementHandle(), RT);
     await dlg.getByLabel('Chave do YouTube (para pesquisar músicas)').fill('AIzaSyA-1234567890abcdefghijklmnopqrstu');
     await dlg.getByLabel('Música de fundo (link do YouTube)').fill('');
     await dlg.getByRole('button', { name: 'Salvar ajustes' }).click();
@@ -501,6 +505,65 @@ try {
     await admin.getByText('chamada de novo.', { exact: false }).first().waitFor();
     await TV.getByTestId('tv-call').getByText('300').waitFor({ timeout: 15000 });
     await admin.getByRole('button', { name: /Chamar de novo \(2ª vez\)/ }).waitFor();
+  });
+
+  await step('Pesquisar música pela TV com o controle: código do painel, setas e OK', async () => {
+    await TV.context().route('https://i.ytimg.com/**', (r) => r.fulfill({ status: 204, body: '' }));
+    await TV.context().route('https://www.googleapis.com/youtube/v3/**', (r) => r.fulfill({ json: { items: [
+      { id: { videoId: 'ddddddddddd' }, snippet: { title: 'Forró pela TV', channelTitle: 'Canal TV', thumbnails: {} } },
+      { id: { videoId: 'eeeeeeeeeee' }, snippet: { title: 'Sertanejo pela TV', channelTitle: 'Canal TV', thumbnails: {} } },
+    ] } }));
+    // O código aparece no painel, em "Colocar na TV"
+    await admin.getByRole('button', { name: 'Colocar na TV' }).click();
+    const code = (await admin.getByTestId('tv-code').innerText()).trim();
+    if (!/^\d{6}$/.test(code)) throw new Error(`código da TV estranho: ${code}`);
+    await admin.getByRole('dialog').getByRole('button', { name: 'Fechar' }).last().click();
+    // Controle: foca "Pesquisar música" e aperta OK
+    await TV.getByTestId('tv-search-open').focus();
+    await TV.keyboard.press('Enter');
+    const box = TV.getByTestId('tv-search');
+    await box.getByLabel('Código da TV').waitFor();
+    await TV.keyboard.type('123456' === code ? '654321' : '123456');
+    await TV.keyboard.press('Enter');
+    await box.getByText('Código errado', { exact: false }).waitFor({ timeout: 8000 });
+    await box.getByLabel('Código da TV').fill(code);
+    await TV.keyboard.press('Enter');
+    await box.getByLabel('Nome do cantor ou da música').waitFor(RT);
+    await TV.keyboard.type('forró');
+    await TV.keyboard.press('Enter');
+    await box.getByTestId('tv-search-results').getByText('Sertanejo pela TV').waitFor(RT);
+    await shot(TV, '62-tv-pesquisar');
+    // Foco já está no 1º resultado: seta para a direita e OK toca o 2º
+    await TV.keyboard.press('ArrowRight');
+    await TV.keyboard.press('Enter');
+    await box.waitFor({ state: 'detached', timeout: 8000 });
+    await TV.getByTestId('tv-music-title').getByText('Sertanejo pela TV').waitFor({ timeout: 15000 });
+    await ytWait(TV, () => window.__ytCalls.some((c) => c.endsWith('playlist:RDeeeeeeeeeee')), RT);
+    await admin.getByTestId('music-current').getByText('Sertanejo pela TV').waitFor({ timeout: 15000 });
+    // O código fica guardado: na próxima vez vai direto para a pesquisa, e Voltar fecha
+    await TV.getByTestId('tv-search-open').focus();
+    await TV.keyboard.press('Enter');
+    await box.getByLabel('Nome do cantor ou da música').waitFor(RT);
+    await TV.keyboard.press('ArrowDown');
+    await TV.keyboard.press('Escape');
+    await box.waitFor({ state: 'detached' });
+    // Chamar a senha pelo controle: quem estava na cadeira termina e o próximo é chamado
+    await TV.getByTestId('tv-call').waitFor({ state: 'detached', timeout: 12000 });
+    const antes = (await TV.getByTestId('tv-current').innerText()).trim();
+    await TV.getByTestId('tv-call-next').focus();
+    await TV.keyboard.press('Enter');
+    await TV.getByTestId('tv-call').waitFor({ timeout: 15000 });
+    await TV.getByTestId('tv-call').waitFor({ state: 'detached', timeout: 12000 });
+    const depois = (await TV.getByTestId('tv-current').innerText()).trim();
+    if (depois === antes) throw new Error('controle não chamou o próximo');
+    await admin.getByTestId('current-number').getByText(depois).waitFor({ timeout: 15000 }).catch(() => undefined);
+    // Setas andam entre os botões do topo; "Chamar de novo" repete a chamada
+    await setTime('2027-01-30 08:20:00-03');
+    await TV.getByTestId('tv-recall').focus();
+    await TV.keyboard.press('Enter');
+    await TV.getByTestId('tv-call').getByText(depois).waitFor({ timeout: 15000 });
+    await shot(TV, '63-tv-chamada-pelo-controle');
+    await TV.getByTestId('tv-call').waitFor({ state: 'detached', timeout: 12000 });
   });
 
   await step('Tabela de preços: barbeiro cadastra nos Ajustes, aparece na página e o cliente escolhe o serviço', async () => {

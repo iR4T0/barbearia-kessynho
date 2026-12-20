@@ -273,6 +273,21 @@ select t.eq('voltar dentro do radio', (:'m'::jsonb)->>'back_seq', '1');
 :as_anon
 select t.eq('TV ve os pulos', public.get_public_queue('barbearia-a')->'tv'->'music'->>'skip_seq', '1');
 
+\echo '--- Controle remoto da TV (0017) ---'
+:as_a
+select public.admin_get_settings(:'shop_a')->>'tv_code' as tvcode \gset
+select t.ok('ajustes mostram o codigo da TV (6 numeros)', :'tvcode' ~ '^[0-9]{6}$');
+:as_anon
+select t.raises('codigo errado nao entra', $$select public.tv_remote('barbearia-a', '000000x', 'check')$$, 'INVALID_TV_CODE');
+select t.eq('codigo certo entra', public.tv_remote('barbearia-a', :'tvcode', 'check')->>'ok', 'true');
+select t.eq('TV recebe a chave para pesquisar', public.tv_remote('barbearia-a', :'tvcode', 'check')->>'youtube_api_key', 'AIzaSyA-1234567890abcdefghijklmnopqrstu');
+select public.tv_remote('barbearia-a', :'tvcode', 'add', '{"item":{"id":"fffffffffff","title":"Pela TV"},"play_now":true}') as m \gset
+select t.eq('TV toca a musica escolhida no controle', (:'m'::jsonb)->'queue'->((:'m'::jsonb)->>'idx')::int->>'id', 'fffffffffff');
+select t.raises('TV nao limpa a fila', format($$select public.tv_remote('barbearia-a', %L, 'clear')$$, :'tvcode'), 'INVALID_ACTION');
+select t.raises('TV de outra barbearia nao usa o codigo', format($$select public.tv_remote('barbearia-b', %L, 'check')$$, :'tvcode'), 'INVALID_TV_CODE');
+:as_a
+select t.eq('painel continua mandando na musica', public.admin_music(:'shop_a', 'pause')->>'playing', 'false');
+
 \echo '--- Chamar de novo e servicos (0015) ---'
 :as_root
 select t.at('2027-02-20 09:00:00-03');
@@ -315,5 +330,19 @@ select t.raises('anon nao chama de novo', format($$select public.admin_recall_ti
 :as_a
 select public.admin_start_service(:'cid'::uuid) as x \gset
 select t.raises('so chama de novo quem foi chamado', format($$select public.admin_recall_ticket(%L)$$, :'cid'), 'INVALID_TICKET_STATUS');
+
+\echo '--- Chamar pelo controle da TV e nome na TV (0017) ---'
+:as_anon
+select t.eq('TV mostra o nome de quem esta na cadeira', public.get_public_queue('barbearia-a')->'queue'->>'current_name', 'Com Servico');
+select public.tv_remote('barbearia-a', :'tvcode', 'call_next') as r \gset
+select t.eq('controle: encerra quem estava e chama o proximo', (:'r'::jsonb)->'queue'->>'current_name', 'Sem Servico');
+:as_root
+select t.eq('quem estava na cadeira ficou atendido', (select status::text from public.tickets where id = :'cid'::uuid), 'done');
+select t.at('2027-02-20 09:12:00-03');
+:as_anon
+select (public.tv_remote('barbearia-a', :'tvcode', 'recall'))->'queue'->>'current_called_at' as c2 \gset
+select t.ok('controle: chamar de novo', :'c2' is not null);
+select t.raises('controle sem codigo nao chama', $$select public.tv_remote('barbearia-a', '', 'call_next')$$, 'INVALID_TV_CODE');
+select t.ok('fila publica nao mostra nome de quem aguarda', not (public.get_public_queue('barbearia-a')::text ~ 'Balcao Barba'));
 
 \echo 'MELHORIAS: TODOS OS TESTES PASSARAM'

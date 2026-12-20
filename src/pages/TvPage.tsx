@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createAudio, playChime } from '../lib/chime';
 import { useLiveData } from '../hooks/useLiveData';
-import { getPublicQueue, tvMusicAdvance } from '../lib/api';
+import { getPublicQueue, tvMusicAdvance, tvRemote } from '../lib/api';
+import { friendlyMessage } from '../lib/errors';
 import { shouldAnnounce, speechText } from '../lib/announce';
 import { formatTicketNumber, formatWait, pluralize } from '../lib/format';
 import { QrCode } from '../components/QrCode';
 import { TvMusic, type TvMusicHandle } from '../components/TvMusic';
+import { readCode, saveCode, TvSearch } from '../components/TvSearch';
 import type { NotFound, PublicQueue, QueueState } from '../lib/types';
 
 /**
@@ -44,6 +46,9 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
   const [calling, setCalling] = useState<number | null>(null);
   const [now, setNow] = useState(() => new Date());
   const [idle, setIdle] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [remoteBusy, setRemoteBusy] = useState(false);
+  const [remoteMsg, setRemoteMsg] = useState<string | null>(null);
   // Som da chamada: liga/desliga na própria TV (fica guardado neste aparelho).
   const [callSound, setCallSound] = useState(() => readCallSound());
   const callSoundRef = useRef(callSound);
@@ -107,6 +112,35 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [soundOn]);
+
+  // Depois do OK que liga o som, o foco vai para "Pesquisar música" (com uma folga,
+  // para o mesmo OK não abrir a pesquisa sem querer).
+  useEffect(() => {
+    if (!soundOn) return;
+    const t = window.setTimeout(() => {
+      if (document.activeElement === document.body || !document.activeElement) {
+        document.querySelector<HTMLElement>('[data-testid="tv-call-next"]')?.focus();
+      }
+    }, 600);
+    return () => window.clearTimeout(t);
+  }, [soundOn]);
+
+  // Setas do controle andam entre os botões do topo (Pesquisar música, Som da chamada).
+  useEffect(() => {
+    if (!soundOn || searchOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+      const btns = Array.from(document.querySelectorAll<HTMLElement>('[data-tv-btn]'));
+      if (!btns.length) return;
+      const i = btns.indexOf(document.activeElement as HTMLElement);
+      const step = e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 1;
+      const next = btns[(i < 0 ? 0 : i + step + btns.length) % btns.length];
+      e.preventDefault();
+      next?.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [soundOn, searchOpen]);
 
   // Qualquer tecla ou toque depois também acorda o áudio (algumas TVs suspendem o som parado).
   useEffect(() => {
@@ -206,6 +240,33 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
     setSoundOn(true);
   }
 
+  /** Chamar pelo controle: usa o código da TV (o mesmo da pesquisa de música). */
+  async function remoteCall(action: 'call_next' | 'recall') {
+    if (remoteBusy) return;
+    const code = readCode();
+    if (!code) {
+      setSearchOpen(true); // pede o código uma vez
+      return;
+    }
+    setRemoteBusy(true);
+    setRemoteMsg(null);
+    try {
+      await tvRemote(slug, code, action);
+      void refresh();
+    } catch (err) {
+      const msg = friendlyMessage(err);
+      if (msg.startsWith('Código errado')) {
+        saveCode('');
+        setSearchOpen(true);
+      } else {
+        setRemoteMsg(msg);
+        window.setTimeout(() => setRemoteMsg(null), 5000);
+      }
+    } finally {
+      setRemoteBusy(false);
+    }
+  }
+
   function toggleCallSound() {
     const on = !callSound;
     setCallSound(on);
@@ -242,7 +303,9 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
 
   const q = data.queue;
   const musicState = data.tv?.music ?? null;
-  const music = (musicState && musicState.queue.length > 0) || data.tv?.youtube ? true : false;
+  const hasMusic = (musicState && musicState.queue.length > 0) || data.tv?.youtube ? true : false;
+  // A tela do vídeo aparece sempre: sem música escolhida, mostra como colocar uma.
+  const music = true;
   // As duas próximas: a primeira com "A seguir".
   const maxNext = 2;
   const hasCurrent = q?.current_number != null;
@@ -253,6 +316,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
   const time = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
   const showQueue = data.state === 'open' || (data.state === 'paused' && q?.current_number != null);
   const takingOnline = data.state === 'open' && !data.online?.closed_reason;
+  const callName = calling !== null && q?.current_number === calling ? (q?.current_name ?? null) : null;
   const notice = data.notice?.text ? (
     <aside
       role="status"
@@ -273,17 +337,56 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
           <h1 className="truncate font-display text-[length:calc(var(--u)*3.8)] text-cream">{data.shop.name}</h1>
         </div>
         <div className="flex shrink-0 items-center gap-[1.6vw]">
+          {remoteMsg ? <span role="alert" className="max-w-[30vw] truncate text-[length:calc(var(--u)*2.2)] font-semibold text-gold-300">{remoteMsg}</span> : null}
           {!live ? <span className="text-[length:calc(var(--u)*2.2)] text-cream/50">reconectando…</span> : null}
+          {soundOn && showQueue ? (
+            <>
+              <button
+                type="button"
+                data-tv-btn
+                data-testid="tv-call-next"
+                disabled={remoteBusy}
+                onClick={() => void remoteCall('call_next')}
+                className="bg-white text-ink rounded-full px-[1.4vw] py-[calc(var(--u)*0.8)] text-[length:calc(var(--u)*2.2)] font-semibold outline-none focus:ring-[length:calc(var(--u)*0.5)] focus:ring-white focus:ring-offset-[length:calc(var(--u)*0.3)] focus:ring-offset-ink disabled:opacity-60"
+              >
+                Chamar próximo
+              </button>
+              {hasCurrent ? (
+                <button
+                  type="button"
+                  data-tv-btn
+                  data-testid="tv-recall"
+                  disabled={remoteBusy}
+                  onClick={() => void remoteCall('recall')}
+                  className="bg-white/[0.1] text-cream rounded-full px-[1.4vw] py-[calc(var(--u)*0.8)] text-[length:calc(var(--u)*2.2)] font-semibold outline-none focus:ring-[length:calc(var(--u)*0.5)] focus:ring-white focus:ring-offset-[length:calc(var(--u)*0.3)] focus:ring-offset-ink disabled:opacity-60"
+                >
+                  Chamar de novo
+                </button>
+              ) : null}
+            </>
+          ) : null}
           {soundOn ? (
             <button
               type="button"
+              data-tv-btn
+              data-testid="tv-search-open"
+              onClick={() => setSearchOpen(true)}
+              className="flex items-center gap-[0.6vw] rounded-full bg-gold-500 px-[1.4vw] py-[calc(var(--u)*0.8)] text-[length:calc(var(--u)*2.2)] font-semibold text-white outline-none focus:ring-[length:calc(var(--u)*0.5)] focus:ring-white focus:ring-offset-[length:calc(var(--u)*0.3)] focus:ring-offset-ink"
+            >
+              Pesquisar música
+            </button>
+          ) : null}
+          {soundOn ? (
+            <button
+              type="button"
+              data-tv-btn
               data-testid="tv-sound-toggle"
               aria-pressed={callSound}
               onClick={toggleCallSound}
               className="flex items-center gap-[0.6vw] rounded-full bg-white/[0.06] px-[1.2vw] py-[calc(var(--u)*0.8)] text-[length:calc(var(--u)*2.2)] font-semibold text-cream/75 focus-visible:outline-[length:calc(var(--u)*0.4)] focus-visible:outline-offset-[calc(var(--u)*0.4)] focus-visible:outline-gold-500"
             >
               <span className={`size-[calc(var(--u)*1.2)] rounded-full ${callSound ? 'bg-ok' : 'bg-cream/30'}`} aria-hidden="true" />
-              {callSound ? 'Som da chamada ligado' : 'Som da chamada desligado'}
+              {callSound ? 'Som ligado' : 'Som desligado'}
             </button>
           ) : null}
           <span className="font-display text-[length:calc(var(--u)*4.6)] tabular-nums text-cream" data-testid="tv-clock">{time}</span>
@@ -303,6 +406,19 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
               big
               className={`w-full ${data.notice?.text ? 'max-w-[calc(var(--u)*112)]' : 'max-w-[calc(var(--u)*136)]'}`}
             />
+            {!hasMusic ? (
+              <div
+                data-testid="tv-music-empty"
+                className={`grid aspect-video w-full place-items-center rounded-[calc(var(--u)*2.4)] bg-black/40 px-[3vw] text-center ${data.notice?.text ? 'max-w-[calc(var(--u)*112)]' : 'max-w-[calc(var(--u)*136)]'}`}
+              >
+                <div>
+                  <p className="font-display text-[length:calc(var(--u)*4.4)] text-cream">Música na TV</p>
+                  <p className="mt-[calc(var(--u)*1.2)] text-[length:calc(var(--u)*2.8)] text-cream/60">
+                    No painel do barbeiro, escolha uma música em "Música na TV". O vídeo aparece aqui.
+                  </p>
+                </div>
+              </div>
+            ) : null}
             {notice}
           </div>
           <section className="flex min-h-0 flex-col gap-[calc(var(--u)*2.2)]">
@@ -338,6 +454,18 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
 
       {!music ? notice : null}
 
+      {searchOpen ? (
+        <TvSearch
+          slug={slug}
+          radio={!!musicState && musicState.queue.length > 0 && musicState.idx >= musicState.queue.length - 1 && !!musicState.queue[musicState.idx]?.radio}
+          onClose={() => {
+            setSearchOpen(false);
+            window.setTimeout(() => document.querySelector<HTMLElement>('[data-testid="tv-search-open"]')?.focus(), 30);
+          }}
+          onChanged={() => void refresh()}
+        />
+      ) : null}
+
       {/* Chamada: número na tela inteira por alguns segundos */}
       {calling !== null ? (
         <div
@@ -345,7 +473,14 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
           className="tv-call fixed inset-0 z-20 flex flex-col items-center justify-center bg-gold-500 text-center text-white"
         >
           <p className="font-display text-[length:calc(var(--u)*8)] uppercase">Senha</p>
-          <p className="ticket-number tv-call-number text-[length:calc(var(--u)*52)] !text-white">{formatTicketNumber(calling)}</p>
+          <p className={`ticket-number tv-call-number !text-white ${callName ? 'text-[length:calc(var(--u)*44)]' : 'text-[length:calc(var(--u)*52)]'}`}>
+            {formatTicketNumber(calling)}
+          </p>
+          {callName ? (
+            <p className="mt-[calc(var(--u)*1)] max-w-[90vw] truncate font-display text-[length:calc(var(--u)*9)] leading-tight" data-testid="tv-call-name">
+              {callName}
+            </p>
+          ) : null}
           <p className="mt-[calc(var(--u)*3)] font-display text-[length:calc(var(--u)*6.5)] uppercase">Pode vir para a cadeira</p>
         </div>
       ) : null}
@@ -377,6 +512,14 @@ function TicketPaper({ q, compact = false }: { q: PublicQueue['queue']; compact?
             <p className={`ticket-number ${compact ? 'text-[length:calc(var(--u)*19)]' : 'text-[length:calc(var(--u)*38)]'}`} data-testid="tv-current">
               {formatTicketNumber(q!.current_number as number)}
             </p>
+            {q?.current_name ? (
+              <p
+                className={`mt-[calc(var(--u)*0.6)] max-w-full truncate font-display leading-tight text-[#141a26] ${compact ? 'text-[length:calc(var(--u)*4)]' : 'text-[length:calc(var(--u)*6)]'}`}
+                data-testid="tv-current-name"
+              >
+                {q.current_name}
+              </p>
+            ) : null}
           </>
         ) : waiting === 0 ? (
           <>

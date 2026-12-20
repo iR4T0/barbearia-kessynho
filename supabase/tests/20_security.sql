@@ -33,12 +33,12 @@ select t.eq('anon so executa a API publica',
   (select string_agg(p.proname::text, ',' order by p.proname collate "C")
      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'EXECUTE')),
-  'get_public_queue,get_ticket_by_token,issue_ticket_online,tv_music_advance,withdraw_ticket_by_token');
+  'get_public_queue,get_ticket_by_token,issue_ticket_online,tv_music_advance,tv_remote,withdraw_ticket_by_token');
 select t.eq('authenticated so executa API publica + admin + is_staff',
   (select string_agg(p.proname::text, ',' order by p.proname collate "C")
      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'EXECUTE')),
-  'admin_add_walkin,admin_call_next,admin_cancel_ticket,admin_close_queue,admin_dashboard,admin_finish_service,admin_get_history,admin_get_settings,admin_me,admin_music,admin_open_queue,admin_open_queue,admin_pause_queue,admin_recall_ticket,admin_restore_ticket,admin_resume_queue,admin_save_services,admin_save_settings,admin_set_next_number,admin_set_notice,admin_set_start_number,admin_skip_ticket,admin_start_service,get_public_queue,get_ticket_by_token,is_staff,issue_ticket_online,tv_music_advance,withdraw_ticket_by_token');
+  'admin_add_walkin,admin_call_next,admin_cancel_ticket,admin_close_queue,admin_dashboard,admin_finish_service,admin_get_history,admin_get_settings,admin_me,admin_music,admin_open_queue,admin_open_queue,admin_pause_queue,admin_recall_ticket,admin_restore_ticket,admin_resume_queue,admin_save_services,admin_save_settings,admin_set_next_number,admin_set_notice,admin_set_start_number,admin_skip_ticket,admin_start_service,get_public_queue,get_ticket_by_token,is_staff,issue_ticket_online,tv_music_advance,tv_remote,withdraw_ticket_by_token');
 select t.eq('ninguem de fora escreve em tabelas (INSERT/UPDATE/DELETE/TRUNCATE)',
   (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
     cross join (values ('anon'), ('authenticated')) r(rolname)

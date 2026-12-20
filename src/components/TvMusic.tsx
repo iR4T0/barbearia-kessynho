@@ -59,6 +59,18 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
   const live = useRef({ music, onEnded, controlled, current, radio });
   live.current = { music, onEnded, controlled, current, radio };
 
+  /** Sem legenda na TV: o YouTube às vezes liga sozinho (preferência do aparelho ou do vídeo). */
+  const hideCaptions = () => {
+    const p = player.current as unknown as { unloadModule?: (m: string) => void; setOption?: (m: string, k: string, v: unknown) => void } | null;
+    try {
+      p?.setOption?.('captions', 'track', {});
+      p?.unloadModule?.('captions');
+      p?.unloadModule?.('cc');
+    } catch {
+      /* player sem esse recurso */
+    }
+  };
+
   const readTitle = () => {
     if (!live.current.radio) return setNowTitle(null);
     try {
@@ -150,7 +162,7 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
     loadYoutubeApi()
       .then((YT) => {
         if (cancelled) return;
-        const playerVars: Record<string, unknown> = { autoplay: 0, controls: 0, rel: 0, playsinline: 1, modestbranding: 1, disablekb: 1 };
+        const playerVars: Record<string, unknown> = { autoplay: 0, controls: 0, rel: 0, playsinline: 1, modestbranding: 1, disablekb: 1, cc_load_policy: 0, iv_load_policy: 3, hl: 'pt-BR' };
         let videoId: string | undefined;
         if (live.current.controlled) {
           const m = live.current.music as MusicState;
@@ -186,7 +198,10 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
               if (shouldPlay()) safe(() => player.current?.playVideo());
             },
             onStateChange: (e: { data: number }) => {
-              if (e.data === PLAYING) readTitle();
+              if (e.data === PLAYING) {
+                readTitle();
+                hideCaptions();
+              }
               if (e.data === ENDED && live.current.controlled && live.current.music) {
                 if (live.current.radio && radioNext(false)) return;
                 loadedId.current = null; // a próxima da fila carrega de novo, mesmo se for a mesma

@@ -474,12 +474,13 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
         <HistoryPanel shopId={shop.id} refreshKey={data} />
       </div>
 
-      <TvSetupDialog open={tvOpen} slug={shop.slug} onClose={() => setTvOpen(false)} />
+      <TvSetupDialog open={tvOpen} slug={shop.slug} shopId={shop.id} onClose={() => setTvOpen(false)} />
       <SettingsDialog
         open={settingsOpen}
         shopId={shop.id}
         onClose={() => setSettingsOpen(false)}
-        onSaved={() => {
+        onSaved={(key) => {
+          setYtKey(key); // a pesquisa de música já usa a chave nova, sem esperar recarregar
           toast.show('Ajustes salvos.', 'success');
           void refresh();
           void loadKey();
