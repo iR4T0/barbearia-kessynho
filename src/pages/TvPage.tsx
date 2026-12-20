@@ -19,7 +19,7 @@ import type { NotFound, PublicQueue, QueueState } from '../lib/types';
 const STATE_TEXT: Record<Exclude<QueueState, 'open'>, string> = {
   paused: 'Pausa rápida. Já voltamos.',
   not_started: 'A fila de hoje ainda não abriu.',
-  ended: 'Expediente encerrado. Até a próxima.',
+  ended: 'Por hoje é só. Valeu e até a próxima!',
   closed_day: 'Hoje não tem fila por senha.',
 };
 

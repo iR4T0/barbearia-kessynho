@@ -30,7 +30,7 @@ export function TakeTicketForm({ slug, hasActiveTicket, onCancel, bare = false, 
     if (busy) return;
 
     const cleanName = name.trim().replace(/\s+/g, ' ');
-    if (cleanName.length < 2) return setError('Informe seu nome (mínimo de 2 letras).');
+    if (cleanName.length < 2) return setError('Digite seu nome (pelo menos 2 letras).');
     if (!isValidPhone(phone)) return setError('Telefone inválido. Use DDD + número, por exemplo (28) 99999-0000.');
 
     setBusy(true);
@@ -49,11 +49,11 @@ export function TakeTicketForm({ slug, hasActiveTicket, onCancel, bare = false, 
 
   return (
     <form onSubmit={submit} className={bare ? 'space-y-4' : 'space-y-4 rounded-2xl border border-white/10 bg-graphite-800 p-5'} aria-label="Retirar senha">
-      {bare ? null : <h2 className="font-display text-xl text-cream">Retirar minha senha</h2>}
+      {bare ? null : <h2 className="font-display text-xl text-cream">Pegar minha senha</h2>}
 
       {hasActiveTicket ? (
         <p className="rounded-lg border border-warn/40 bg-warn/10 p-3 text-sm text-cream/90">
-          Este aparelho já tem uma senha ativa. Só continue se for retirar outra senha, para outra pessoa.
+          Este celular já tem uma senha ativa. Só continue se for pegar senha para outra pessoa.
         </p>
       ) : null}
 
@@ -66,12 +66,12 @@ export function TakeTicketForm({ slug, hasActiveTicket, onCancel, bare = false, 
           autoComplete="given-name"
           autoCapitalize="words"
           maxLength={60}
-          placeholder="Como devemos te chamar?"
+          placeholder="Como o barbeiro te chama?"
           required
         />
       </Field>
 
-      <Field label="Telefone (opcional)" htmlFor="ticket-phone" hint="Fica visível apenas para o barbeiro. Não é necessário para acompanhar a fila.">
+      <Field label="Telefone (opcional)" htmlFor="ticket-phone" hint="Só o barbeiro vê. Não precisa para acompanhar a fila.">
         <input
           id="ticket-phone"
           className={inputClass}

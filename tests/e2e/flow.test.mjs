@@ -147,7 +147,7 @@ try {
   });
 
   B = await newPage(mobile);
-  await step('Cliente B pega senha online -> 002, "1 pessoa à sua frente", aviso "Sua vez está chegando!"', async () => {
+  await step('Cliente B pega senha online -> 002, "1 pessoa à sua frente", aviso "Falta pouco para a sua vez!"', async () => {
     await B.goto(`${BASE}/`);
     await B.getByRole('button', { name: 'Pegar minha senha' }).click();
     await B.getByLabel('Seu nome').fill('Bruno Costa');
@@ -156,7 +156,7 @@ try {
     tokenB = B.url().split('/').pop();
     eq((await B.getByTestId('ticket-number').innerText()).trim(), '002', 'número');
     eq((await B.getByTestId('ahead-text').innerText()).trim(), 'Você tem 1 pessoa à sua frente.', 'texto de posição');
-    await B.getByText('Sua vez está chegando!').waitFor();
+    await B.getByText('Falta pouco para a sua vez!').waitFor();
     await shot(B, '08-cliente-senha-002-alerta');
   });
 
@@ -235,7 +235,7 @@ try {
     await admin.getByRole('button', { name: 'Chamar próximo' }).click();
     await admin.getByTestId('current-card').waitFor();
     await A.getByText('É sua vez!').waitFor(RT);
-    await A.getByText('Dirija-se à cadeira de atendimento.').waitFor();
+    await A.getByText('Pode vir para a cadeira.').waitFor();
     await shot(A, '12-cliente-e-sua-vez');
     await shot(admin, '13-admin-chamado');
   });
@@ -248,7 +248,7 @@ try {
   });
 
   await step('Cliente B passa a ser alertado em tempo real (pessoas à frente continua 1 até finalizar)', async () => {
-    await B.getByText('Sua vez está chegando!').waitFor(RT);
+    await B.getByText('Falta pouco para a sua vez!').waitFor(RT);
   });
 
   await step('INICIAR ATENDIMENTO -> A vê "Atendimento em andamento"', async () => {
@@ -259,7 +259,7 @@ try {
   await step('FINALIZAR ATENDIMENTO -> A vê "Atendimento concluído." / B vira "Você é o próximo!"', async () => {
     await admin.getByRole('button', { name: 'Finalizar atendimento' }).click();
     await A.getByText('Atendimento concluído.').waitFor(RT);
-    await A.getByText('Obrigado pela preferência!').waitFor();
+    await A.getByText('Valeu pela preferência! Volte sempre.').waitFor();
     await B.getByText('Você é o próximo!').waitFor(RT);
     await shot(A, '14-cliente-concluido');
     eq((await admin.getByTestId('stat-done').innerText()).replace(/\D/g, ''), '1', 'atendidos');
@@ -299,7 +299,7 @@ try {
     await dlg.getByRole('button', { name: 'Pausar fila' }).click();
     await admin.getByTestId('queue-status').getByText('Pausada').waitFor();
     await B.getByTestId('notice-banner').getByText('Pausa para o almoço. Volto às 13:00.').waitFor(RT);
-    await B.getByText('A fila está pausada. Sua posição continua garantida.').waitFor(RT);
+    await B.getByText('O barbeiro deu uma pausa. Seu lugar na fila está garantido.').waitFor(RT);
     const p = await newPage(mobile);
     await p.goto(`${BASE}/`);
     await p.getByText('Fila pausada').first().waitFor();

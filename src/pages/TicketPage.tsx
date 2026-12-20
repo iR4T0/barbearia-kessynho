@@ -157,7 +157,7 @@ export function TicketPage({ token }: { token: string }) {
         clearTicketToken(view.shop.slug);
       setWithdrawOpen(false);
       toast.show(
-        "Pronto, sua senha foi cancelada. Obrigado por avisar!",
+        "Pronto, sua senha foi cancelada. Valeu por avisar!",
         "success",
       );
     } catch (err) {
@@ -283,7 +283,7 @@ export function TicketPage({ token }: { token: string }) {
             ) : ticket.status === "called" ? (
               <p>Pode vir, a cadeira é sua.</p>
             ) : (
-              <p>Seu atendimento é o atual.</p>
+              <p>Você está na cadeira agora.</p>
             )}
           </div>
         )}
@@ -293,7 +293,7 @@ export function TicketPage({ token }: { token: string }) {
 
       {queue.state === "paused" && !finished ? (
         <p className="rounded-xl border border-warn/40 bg-warn/10 px-4 py-3 text-center text-sm text-amber-100">
-          A fila está pausada. Sua posição continua garantida.
+          O barbeiro deu uma pausa. Seu lugar na fila está garantido.
         </p>
       ) : null}
 

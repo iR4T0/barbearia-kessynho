@@ -470,7 +470,7 @@ try {
       }
     };
     await check('sem recado');
-    await admin.getByLabel('Recado').fill('Hoje fecho às 17h. Obrigado pela preferência!');
+    await admin.getByLabel('Recado').fill('Hoje fecho às 17h. Valeu pela preferência! Volte sempre.');
     await admin.getByRole('button', { name: 'Publicar recado' }).click();
     await TV.getByTestId('tv-notice').waitFor({ timeout: 15000 });
     await check('com recado');
@@ -491,7 +491,10 @@ try {
   await step('Tabela de preços: barbeiro cadastra nos Ajustes, aparece na página e o cliente escolhe o serviço', async () => {
     await admin.getByRole('button', { name: 'Ajustes', exact: true }).click();
     const dlg = admin.getByRole('dialog');
-    await dlg.getByLabel('Limite de senhas pelo celular por dia').fill('');
+    // Espera os Ajustes carregarem antes de apagar o limite (senão o valor salvo volta por cima)
+    const limite = dlg.getByLabel('Limite de senhas pelo celular por dia');
+    await admin.waitForFunction((el) => el.value === '2', await limite.elementHandle(), RT);
+    await limite.fill('');
     await dlg.getByRole('button', { name: 'Adicionar serviço' }).click();
     await dlg.getByLabel('Serviço 1', { exact: true }).fill('Corte');
     await dlg.getByLabel('Preço do serviço 1').fill('35');

@@ -38,10 +38,10 @@ test('longe da vez: sem alerta', () => {
   assert.equal(getTrackerAlert(view({ ahead: 3 })).level, 'none');
 });
 
-test('faltando duas senhas: "Sua vez está chegando! Fique atento."', () => {
+test('faltando duas senhas: "Falta pouco para a sua vez! Já pode vir para a barbearia."', () => {
   const a = getTrackerAlert(view({ ahead: 2 }));
   assert.equal(a.level, 'soon');
-  assert.equal(`${a.title} ${a.message}`, 'Sua vez está chegando! Fique atento.');
+  assert.equal(`${a.title} ${a.message}`, 'Falta pouco para a sua vez! Já pode vir para a barbearia.');
   assert.equal(getTrackerAlert(view({ ahead: 1 })).level, 'soon');
 });
 
@@ -54,16 +54,16 @@ test('ninguém à frente: é o próximo', () => {
   assert.equal(getTrackerAlert(view({ ahead: 0 })).level, 'next');
 });
 
-test('chamado: "É sua vez! Dirija-se à cadeira de atendimento."', () => {
+test('chamado: "É sua vez! Pode vir para a cadeira."', () => {
   const a = getTrackerAlert(view({ status: 'called', ahead: 0 }));
   assert.equal(a.level, 'called');
-  assert.equal(`${a.title} ${a.message}`, 'É sua vez! Dirija-se à cadeira de atendimento.');
+  assert.equal(`${a.title} ${a.message}`, 'É sua vez! Pode vir para a cadeira.');
 });
 
-test('finalizado: "Atendimento concluído. Obrigado pela preferência!"', () => {
+test('finalizado: "Atendimento concluído. Valeu pela preferência! Volte sempre."', () => {
   const a = getTrackerAlert(view({ status: 'done', ahead: null }));
   assert.equal(a.level, 'done');
-  assert.equal(`${a.title} ${a.message}`, 'Atendimento concluído. Obrigado pela preferência!');
+  assert.equal(`${a.title} ${a.message}`, 'Atendimento concluído. Valeu pela preferência! Volte sempre.');
 });
 
 test('cancelado mostra o motivo; pulada orienta falar com o barbeiro', () => {

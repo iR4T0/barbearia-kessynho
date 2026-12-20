@@ -44,25 +44,25 @@ export function getTrackerAlert(view: TicketView): TrackerAlert {
       return {
         level: 'called',
         title: 'É sua vez!',
-        message: 'Dirija-se à cadeira de atendimento.',
+        message: 'Pode vir para a cadeira.',
       };
     case 'in_service':
       return {
         level: 'in_service',
         title: 'Atendimento em andamento',
-        message: 'Você está sendo atendido.',
+        message: 'Você está na cadeira agora.',
       };
     case 'done':
       return {
         level: 'done',
         title: 'Atendimento concluído.',
-        message: 'Obrigado pela preferência!',
+        message: 'Valeu pela preferência! Volte sempre.',
       };
     case 'skipped':
       return {
         level: 'skipped',
         title: 'Sua senha foi pulada',
-        message: 'Você não estava presente quando foi chamado e perdeu a vez. Fale com o barbeiro: você volta para o fim da fila.',
+        message: 'Você não estava aqui quando foi chamado e perdeu a vez. Fale com o barbeiro que ele te coloca no fim da fila.',
       };
     case 'cancelled':
       return {
@@ -75,21 +75,21 @@ export function getTrackerAlert(view: TicketView): TrackerAlert {
         return {
           level: 'ended',
           title: 'Expediente encerrado',
-          message: 'A fila de hoje foi encerrada. Fale com o barbeiro.',
+          message: 'A fila de hoje fechou. Qualquer coisa, fale com o barbeiro.',
         };
       }
       if (ahead === 0) {
         return {
           level: 'next',
           title: 'Você é o próximo!',
-          message: 'Fique pronto, já vamos te chamar.',
+          message: 'Já já é você. Fique por perto.',
         };
       }
       if (ahead !== null && ahead <= view.alert_threshold) {
         return {
           level: 'soon',
-          title: 'Sua vez está chegando!',
-          message: 'Fique atento.',
+          title: 'Falta pouco para a sua vez!',
+          message: 'Já pode vir para a barbearia.',
         };
       }
       return { level: 'none', title: '', message: '' };

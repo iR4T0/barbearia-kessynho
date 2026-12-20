@@ -25,15 +25,15 @@ const STATE_LABEL: Record<QueueState, { label: string; dot: string }> = {
 function stateHelp(data: PublicQueue): string {
   switch (data.state) {
     case 'open':
-      return 'Pegue sua senha pelo celular e acompanhe a fila de onde estiver. Venha quando estiver chegando a sua vez.';
+      return 'Pegue sua senha pelo celular e acompanhe a fila de onde estiver. Chegue quando estiver perto da sua vez.';
     case 'paused':
-      return 'O barbeiro fez uma pausa. Quem já tem senha continua com o lugar garantido.';
+      return 'O barbeiro deu uma pausa rapidinha. Quem já tem senha não perde o lugar.';
     case 'not_started':
-      return 'Assim que o barbeiro abrir a fila, a retirada de senhas libera aqui.';
+      return 'Assim que o barbeiro abrir a fila, as senhas liberam aqui.';
     case 'ended':
-      return 'A fila de hoje já foi encerrada. Até a próxima!';
+      return 'A fila de hoje já fechou. Valeu e até a próxima!';
     case 'closed_day':
-      return `Hoje não há retirada de senhas. O atendimento por senha acontece ${weekdaysText(data.operating_weekdays)}.`;
+      return `Hoje não tem senha. A fila por senha funciona ${weekdaysText(data.operating_weekdays)}.`;
   }
 }
 
@@ -118,9 +118,9 @@ export function HomePage({ slug }: { slug: string }) {
   const waiting = queue?.waiting_count ?? 0;
   const note =
     onlineClosed === 'cutoff'
-      ? `A retirada pelo celular terminou às ${online?.until ?? ''}. Quem já tem senha continua na fila. Fale com o barbeiro na barbearia.`
+      ? `As senhas pelo celular de hoje foram até as ${online?.until ?? ''}. Quem já tem senha continua na fila. Quer cortar? Fale com o barbeiro aí na barbearia.`
       : onlineClosed === 'limit'
-        ? 'As senhas pelo celular de hoje acabaram. Quem já tem senha continua na fila. Fale com o barbeiro na barbearia.'
+        ? 'As senhas pelo celular de hoje acabaram. Quem já tem senha continua na fila. Quer cortar? Fale com o barbeiro aí na barbearia.'
         : data.state === 'open'
           ? null
           : stateHelp(data);
@@ -159,7 +159,7 @@ export function HomePage({ slug }: { slug: string }) {
           {canTake && queue?.estimated_wait_minutes != null ? (
             <p className="mt-0.5" data-testid="home-wait-estimate">
               {queue.estimated_wait_minutes === 0 ? (
-                'Sem espera: pegue sua senha e venha.'
+                'Sem espera: pegue sua senha e pode vir.'
               ) : (
                 <>
                   Se pegar a senha agora, espera estimada: <strong className="text-gold-600">{formatWait(queue.estimated_wait_minutes)}</strong>
@@ -312,7 +312,7 @@ export function HomePage({ slug }: { slug: string }) {
         </Link>
       </footer>
 
-      <Modal open={showForm && canTake} title="Retirar minha senha" onClose={() => setShowForm(false)}>
+      <Modal open={showForm && canTake} title="Pegar minha senha" onClose={() => setShowForm(false)}>
         <TakeTicketForm slug={slug} hasActiveTicket={activeTicket !== null} onCancel={() => setShowForm(false)} services={data.services ?? []} bare />
       </Modal>
     </main>
