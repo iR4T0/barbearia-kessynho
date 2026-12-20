@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button } from '../components/Button';
-import { CancelDialog, CloseQueueDialog, WalkinDialog } from '../components/admin/Dialogs';
+import { CancelDialog, CloseQueueDialog, PauseDialog, WalkinDialog } from '../components/admin/Dialogs';
 import { DaySummaryCard } from '../components/admin/DaySummaryCard';
 import { SettingsDialog } from '../components/admin/SettingsDialog';
 import { TvSetupDialog } from '../components/admin/TvSetupDialog';
@@ -17,6 +17,9 @@ import {
   adminSetNextNumber,
   adminSetNotice,
   adminGetSettings,
+  adminRecallTicket,
+  adminSetNotice as setNoticeApi,
+  getPublicQueue,
   adminAddWalkin,
   adminCallNext,
   adminCancelTicket,
@@ -34,7 +37,7 @@ import {
 import { friendlyMessage } from '../lib/errors';
 import { formatQueueDate, formatStoredPhone, formatTicketNumber, whatsappLink } from '../lib/format';
 import { Link, navigate } from '../lib/router';
-import type { AdminDashboard, AdminMe, AdminTicket, ShopInfo } from '../lib/types';
+import type { AdminDashboard, AdminMe, AdminTicket, Service, ShopInfo } from '../lib/types';
 
 export function AdminPage() {
   const auth = useAuth();
@@ -102,10 +105,16 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [tvOpen, setTvOpen] = useState(false);
   const [ytKey, setYtKey] = useState<string | null>(null);
-  const loadKey = () =>
-    adminGetSettings(shop.id)
+  const [services, setServices] = useState<Service[]>([]);
+  const [pauseOpen, setPauseOpen] = useState(false);
+  const loadKey = () => {
+    void getPublicQueue(shop.slug)
+      .then((r) => r.found && setServices(r.services ?? []))
+      .catch(() => undefined);
+    return adminGetSettings(shop.id)
       .then((st) => setYtKey(st.youtube_api_key ?? null))
       .catch(() => undefined);
+  };
   useEffect(() => {
     void loadKey();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -271,6 +280,7 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
                   <span className="ticket-number text-7xl">{formatTicketNumber(current.number)}</span>
                   <div className="min-w-0">
                     <p className="truncate text-lg font-semibold">{current.name}</p>
+                    {current.service ? <p className="text-sm font-semibold text-cream/80">{current.service}</p> : null}
                     <StatusBadge status={current.status} />
                     {current.phone ? (
                       <p className="mt-1 text-sm">
@@ -287,6 +297,17 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
                   </div>
                 </div>
                 <div className="grid gap-2">
+                  {current.status === 'called' ? (
+                    <Button
+                      variant="dark"
+                      full
+                      disabled={isBusy}
+                      loading={busy === 'recall'}
+                      onClick={() => void run('recall', () => adminRecallTicket(current.id), `Senha ${formatTicketNumber(current.number)} chamada de novo.`)}
+                    >
+                      Chamar de novo{current.recalls ? ` (${current.recalls + 1}ª vez)` : ''}
+                    </Button>
+                  ) : null}
                   {current.status === 'called' ? (
                     <Button size="lg" full disabled={isBusy} loading={busy === 'start'} onClick={() => void run('start', () => adminStartService(current.id), `Atendimento da senha ${formatTicketNumber(current.number)} iniciado.`)}>
                       Iniciar atendimento
@@ -376,12 +397,22 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
                 </Button>
               ) : null}
               {status === 'open' ? (
-                <Button size="lg" full variant="outline" disabled={isBusy} loading={busy === 'pause'} onClick={() => void run('pause', () => adminPauseQueue(shop.id), 'Fila pausada.')}>
+                <Button size="lg" full variant="outline" disabled={isBusy} loading={busy === 'pause'} onClick={() => setPauseOpen(true)}>
                   Pausar fila
                 </Button>
               ) : null}
               {status === 'paused' ? (
-                <Button size="lg" full disabled={isBusy} loading={busy === 'resume'} onClick={() => void run('resume', () => adminResumeQueue(shop.id), 'Fila retomada.')}>
+                <Button size="lg" full disabled={isBusy} loading={busy === 'resume'} onClick={() =>
+                    void run(
+                      'resume',
+                      async () => {
+                        await adminResumeQueue(shop.id);
+                        // O recado da pausa sai sozinho quando a fila volta.
+                        if (data.notice?.text.startsWith('Pausa')) await setNoticeApi(shop.id, '');
+                      },
+                      'Fila retomada.',
+                    )
+                  }>
                   Retomar fila
                 </Button>
               ) : null}
@@ -455,12 +486,30 @@ function Panel({ shop, onSignOut }: { shop: ShopInfo; onSignOut: () => void }) {
         }}
       />
 
+      <PauseDialog
+        open={pauseOpen}
+        busy={busy === 'pause'}
+        onClose={() => setPauseOpen(false)}
+        onConfirm={async (reason, back) => {
+          const ok = await run(
+            'pause',
+            async () => {
+              await adminPauseQueue(shop.id);
+              const text = `Pausa${reason ? ` para o ${reason}` : ''}.${back ? ` Volto às ${back}.` : ' Já volto.'}`;
+              await setNoticeApi(shop.id, text);
+            },
+            'Fila pausada. Os clientes veem o aviso.',
+          );
+          if (ok) setPauseOpen(false);
+        }}
+      />
       <WalkinDialog
         open={walkinOpen}
         shopName={shop.name}
         onClose={() => setWalkinOpen(false)}
-        onSubmit={async (name, phone) => {
-          const t = await adminAddWalkin(shop.id, name, phone);
+        services={services}
+        onSubmit={async (name, phone, serviceId) => {
+          const t = await adminAddWalkin(shop.id, name, phone, serviceId);
           void refresh();
           return t;
         }}

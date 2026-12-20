@@ -30,6 +30,7 @@ No painel do projeto → **SQL Editor** → **New query**. Cole e execute, **nes
 12. `supabase/migrations/0012_daily_notice.sql`: recado do dia do barbeiro (página do cliente, senha e TV)
 13. `supabase/migrations/0013_tv_music.sql`: música do YouTube na TV (link nos Ajustes)
 14. `supabase/migrations/0014_tv_music_control.sql`: controle de música da TV pelo painel (busca no YouTube, fila, pular, volume)
+15. `supabase/migrations/0015_recall_and_services.sql`: chamar de novo, tabela de preços e serviço na senha
 
 Cada um deve terminar com **Success. No rows returned**. Se algum der erro, **pare** e não execute os seguintes.
 

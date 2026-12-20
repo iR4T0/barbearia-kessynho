@@ -40,7 +40,7 @@ export function Modal({ open, title, onClose, children }: Props) {
         className="max-h-[92vh] w-full overflow-y-auto rounded-t-2xl border border-white/10 bg-graphite-800 p-5 shadow-2xl sm:max-w-md sm:rounded-2xl"
       >
         <div className="mb-4 flex items-start justify-between gap-4">
-          <h2 id={titleId} className="font-display text-xl font-semibold text-gold-300">
+          <h2 id={titleId} className="text-xl font-bold text-cream">
             {title}
           </h2>
           <button data-close type="button" onClick={onClose} aria-label="Fechar" className="-m-2 rounded-lg p-2 text-cream/60 hover:text-cream">

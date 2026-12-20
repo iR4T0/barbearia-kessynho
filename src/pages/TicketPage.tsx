@@ -120,11 +120,13 @@ export function TicketPage({ token }: { token: string }) {
 
   // Toca e vibra quando vira o próximo e, com mais insistência, quando a senha é chamada.
   const lastLevel = useRef<string | null>(null);
+  // "called|<horário>": o "Chamar de novo" do barbeiro muda o horário e toca de novo.
+  const levelKey = alert?.level === "called" ? `called|${view?.ticket.called_at ?? ""}` : (alert?.level ?? null);
   useEffect(() => {
     const level = alert?.level ?? null;
     const prev = lastLevel.current;
-    lastLevel.current = level;
-    if (prev === null || prev === level) return;
+    lastLevel.current = levelKey;
+    if (prev === null || prev === levelKey) return;
     if (level === "called") {
       try {
         navigator.vibrate?.([250, 120, 250, 120, 400]);
@@ -143,7 +145,7 @@ export function TicketPage({ token }: { token: string }) {
       }
       if (soundOn) playChime(audioRef.current);
     }
-  }, [alert?.level, soundOn]);
+  }, [levelKey, soundOn]);
 
   async function confirmWithdraw() {
     if (withdrawing || !view) return;
@@ -241,7 +243,10 @@ export function TicketPage({ token }: { token: string }) {
           >
             {formatTicketNumber(ticket.number)}
           </p>
-          <p className="mt-1 text-[15px] text-[#3a4252]">{ticket.name}</p>
+          <p className="mt-1 text-[15px] text-[#3a4252]">
+            {ticket.name}
+            {ticket.service ? <span data-testid="ticket-service"> · {ticket.service}</span> : null}
+          </p>
           <p className="mt-3" data-testid="status-line">
             <span className="inline-flex rounded-full bg-[#141a26] px-3 py-1 text-sm font-semibold text-white">
               {STATUS_LABEL[ticket.status]}

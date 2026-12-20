@@ -290,9 +290,15 @@ try {
   });
 
   // ------------------------------------------------------------------ pausar
-  await step('PAUSAR FILA: cliente novo não consegue pegar senha; quem já tem mantém a posição', async () => {
+  await step('PAUSAR FILA (almoço): cliente novo não consegue pegar senha; quem já tem mantém a posição e vê o aviso', async () => {
     await admin.getByRole('button', { name: 'Pausar fila' }).click();
+    const dlg = admin.getByRole('dialog');
+    await dlg.getByRole('radio', { name: 'Almoço' }).waitFor();
+    await dlg.getByLabel('Volto às').fill('13:00');
+    await shot(admin, '15b-admin-pausa-almoco');
+    await dlg.getByRole('button', { name: 'Pausar fila' }).click();
     await admin.getByTestId('queue-status').getByText('Pausada').waitFor();
+    await B.getByTestId('notice-banner').getByText('Pausa para o almoço. Volto às 13:00.').waitFor(RT);
     await B.getByText('A fila está pausada. Sua posição continua garantida.').waitFor(RT);
     const p = await newPage(mobile);
     await p.goto(`${BASE}/`);
@@ -308,6 +314,7 @@ try {
   await step('RETOMAR FILA e numeração continua (nova senha online = 005, não reinicia)', async () => {
     await admin.getByRole('button', { name: 'Retomar fila' }).click();
     await admin.getByTestId('queue-status').getByText('Aberta').waitFor();
+    await B.getByTestId('notice-banner').waitFor({ state: 'detached', timeout: 8000 });
     const p = await newPage(mobile);
     await p.goto(`${BASE}/`);
     await p.getByRole('button', { name: 'Pegar minha senha' }).click();

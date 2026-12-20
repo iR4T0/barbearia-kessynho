@@ -5,6 +5,8 @@ import { isValidPhone, maskPhone } from '../lib/format';
 import { navigate } from '../lib/router';
 import { clearRequestId, getRequestId, saveTicketToken } from '../lib/storage';
 import { Button } from './Button';
+import { ServicePicker } from './ServicePicker';
+import type { Service } from '../lib/types';
 import { ErrorBox, Field, inputClass } from './ui';
 
 interface Props {
@@ -13,9 +15,11 @@ interface Props {
   onCancel: () => void;
   /** Dentro de um diálogo: sem moldura nem título próprios. */
   bare?: boolean;
+  services?: Service[];
 }
 
-export function TakeTicketForm({ slug, hasActiveTicket, onCancel, bare = false }: Props) {
+export function TakeTicketForm({ slug, hasActiveTicket, onCancel, bare = false, services = [] }: Props) {
+  const [service, setService] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [busy, setBusy] = useState(false);
@@ -33,7 +37,7 @@ export function TakeTicketForm({ slug, hasActiveTicket, onCancel, bare = false }
     setError(null);
     try {
       // O requestId é estável entre tentativas: duplo clique / retry nunca gera 2 senhas.
-      const view = await issueTicketOnline(slug, cleanName, phone, getRequestId(slug));
+      const view = await issueTicketOnline(slug, cleanName, phone, getRequestId(slug), service);
       saveTicketToken(slug, view.token);
       clearRequestId(slug);
       navigate(`/senha/${view.token}`);
@@ -79,6 +83,8 @@ export function TakeTicketForm({ slug, hasActiveTicket, onCancel, bare = false }
           placeholder="(28) 99999-0000"
         />
       </Field>
+
+      <ServicePicker services={services} value={service} onChange={setService} />
 
       {error ? <ErrorBox message={error} /> : null}
 

@@ -20,6 +20,13 @@ export interface ShopNotice {
   set_at: string;
 }
 
+export interface Service {
+  id: string;
+  name: string;
+  price_cents: number | null;
+  minutes: number | null;
+}
+
 export interface MusicItem {
   id: string;
   title: string;
@@ -50,6 +57,8 @@ export interface PublicQueue {
     /** Minutos estimados para quem pegar senha agora (null se a fila não está aberta/pausada). */
     estimated_wait_minutes?: number | null;
     avg_service_minutes?: number;
+    /** Quando a senha atual foi chamada (muda também no "Chamar de novo"). */
+    current_called_at?: string | null;
   } | null;
   operating_weekdays: number[];
   alert_threshold: number;
@@ -71,6 +80,8 @@ export interface PublicQueue {
   notice?: ShopNotice | null;
   /** Opções da tela da TV. */
   tv?: { youtube: string | null; music?: MusicState };
+  /** Tabela de preços (serviços ativos). */
+  services?: Service[];
 }
 
 export interface AdminSettings {
@@ -84,6 +95,7 @@ export interface AdminSettings {
   hours_note: string | null;
   tv_youtube?: string | null;
   youtube_api_key?: string | null;
+  services?: Service[];
 }
 
 export interface NotFound {
@@ -109,6 +121,7 @@ export interface TicketView {
     called_at: string | null;
     finished_at: string | null;
     cancel_reason: string | null;
+    service?: string | null;
   };
   people_ahead: number | null;
   position: number | null;
@@ -142,6 +155,8 @@ export interface AdminTicket {
   finished_at: string | null;
   cancel_reason: string | null;
   token: string;
+  recalls?: number;
+  service?: string | null;
 }
 
 export interface AdminCounts {

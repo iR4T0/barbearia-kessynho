@@ -101,3 +101,19 @@ export function weekdaysText(weekdays: number[]): string {
   if (names.length === 1) return names[0] as string;
   return `${names.slice(0, -1).join(', ')} e ${names[names.length - 1] as string}`;
 }
+
+/** Preço em centavos -> "R$ 35" ou "R$ 35,50". */
+export function formatPrice(cents: number | null | undefined): string {
+  if (cents === null || cents === undefined) return '';
+  const reais = Math.floor(cents / 100);
+  const c = cents % 100;
+  return c === 0 ? `R$ ${reais}` : `R$ ${reais},${String(c).padStart(2, '0')}`;
+}
+
+/** "35", "35,50", "R$ 35.5" -> centavos. Vazio -> null. Inválido -> NaN. */
+export function parsePrice(text: string): number | null {
+  const t = text.replace(/R\$|\s/gi, '').replace(',', '.');
+  if (t === '') return null;
+  if (!/^\d{1,5}(\.\d{1,2})?$/.test(t)) return Number.NaN;
+  return Math.round(Number.parseFloat(t) * 100);
+}

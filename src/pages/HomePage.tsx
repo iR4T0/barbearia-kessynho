@@ -8,7 +8,7 @@ import { ErrorBox } from '../components/ui';
 import { useLiveData } from '../hooks/useLiveData';
 import { NoticeBanner } from '../components/NoticeBanner';
 import { getPublicQueue, getTicketByToken } from '../lib/api';
-import { formatTicketNumber, formatWait, pluralize, weekdaysText } from '../lib/format';
+import { formatPrice, formatTicketNumber, formatWait, pluralize, weekdaysText } from '../lib/format';
 import { isActiveStatus, STATUS_LABEL } from '../lib/queueLogic';
 import { Link, navigate } from '../lib/router';
 import { clearTicketToken, loadTicketToken } from '../lib/storage';
@@ -231,6 +231,20 @@ export function HomePage({ slug }: { slug: string }) {
         )}
       </section>
 
+      {data.services && data.services.length > 0 ? (
+        <section className="mt-10 border-t border-white/10 pt-8" data-testid="price-list">
+          <h2 className="text-xl font-bold text-cream">Preços</h2>
+          <ul className="mt-3 divide-y divide-white/8">
+            {data.services.map((sv) => (
+              <li key={sv.id} className="flex items-baseline justify-between gap-4 py-2.5 text-[15px]">
+                <span className="text-cream/85">{sv.name}</span>
+                <span className="font-semibold tabular-nums text-cream">{sv.price_cents != null ? formatPrice(sv.price_cents) : 'Consulte'}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       <section className="mt-10 border-t border-white/10 pt-8">
         <h2 className="text-xl font-bold text-cream">Horário</h2>
         {info?.hours_note ? (
@@ -299,7 +313,7 @@ export function HomePage({ slug }: { slug: string }) {
       </footer>
 
       <Modal open={showForm && canTake} title="Retirar minha senha" onClose={() => setShowForm(false)}>
-        <TakeTicketForm slug={slug} hasActiveTicket={activeTicket !== null} onCancel={() => setShowForm(false)} bare />
+        <TakeTicketForm slug={slug} hasActiveTicket={activeTicket !== null} onCancel={() => setShowForm(false)} services={data.services ?? []} bare />
       </Modal>
     </main>
   );

@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { friendlyMessage } from '../../lib/errors';
 import { formatTicketNumber, isValidPhone, maskPhone, whatsappLink } from '../../lib/format';
-import type { AdminTicket } from '../../lib/types';
+import type { AdminTicket, Service } from '../../lib/types';
+import { ServicePicker } from '../ServicePicker';
 import { Button } from '../Button';
 import { Modal } from '../Modal';
 import { ErrorBox, Field, inputClass } from '../ui';
@@ -12,10 +13,12 @@ interface WalkinProps {
   open: boolean;
   shopName: string;
   onClose: () => void;
-  onSubmit: (name: string, phone: string) => Promise<AdminTicket>;
+  onSubmit: (name: string, phone: string, serviceId: string | null) => Promise<AdminTicket>;
+  services?: Service[];
 }
 
-export function WalkinDialog({ open, shopName, onClose, onSubmit }: WalkinProps) {
+export function WalkinDialog({ open, shopName, onClose, onSubmit, services = [] }: WalkinProps) {
+  const [service, setService] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [busy, setBusy] = useState(false);
@@ -28,6 +31,7 @@ export function WalkinDialog({ open, shopName, onClose, onSubmit }: WalkinProps)
       setCopied(null);
       setName('');
       setPhone('');
+      setService(null);
       setError(null);
       setCreated(null);
       setBusy(false);
@@ -41,7 +45,7 @@ export function WalkinDialog({ open, shopName, onClose, onSubmit }: WalkinProps)
     setBusy(true);
     setError(null);
     try {
-      setCreated(await onSubmit(name, phone));
+      setCreated(await onSubmit(name, phone, service));
     } catch (err) {
       setError(friendlyMessage(err));
     } finally {
@@ -58,7 +62,10 @@ export function WalkinDialog({ open, shopName, onClose, onSubmit }: WalkinProps)
           <p className="ticket-number text-8xl" data-testid="walkin-number">
             {formatTicketNumber(created.number)}
           </p>
-          <p className="text-cream/80">{created.name}</p>
+          <p className="text-cream/80">
+            {created.name}
+            {created.service ? ` · ${created.service}` : ''}
+          </p>
           <div className="flex flex-col gap-2">
             {created.phone ? (
               <a
@@ -92,6 +99,7 @@ export function WalkinDialog({ open, shopName, onClose, onSubmit }: WalkinProps)
           <Field label="Telefone (opcional)" htmlFor="walkin-phone" hint="Permite enviar o link de acompanhamento pelo WhatsApp.">
             <input id="walkin-phone" className={inputClass} value={phone} onChange={(e) => setPhone(maskPhone(e.target.value))} type="tel" inputMode="tel" placeholder="(28) 99999-0000" />
           </Field>
+          <ServicePicker services={services} value={service} onChange={setService} />
           {error ? <ErrorBox message={error} /> : null}
           <Button type="submit" size="lg" full loading={busy}>
             Emitir senha
@@ -199,6 +207,74 @@ export function CloseQueueDialog({ open, waiting, onClose, onConfirm }: ClosePro
           </Button>
           <Button variant="ghost" size="lg" onClick={onClose} disabled={busy}>
             Voltar
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+// --- Pausa (almoço etc.) ------------------------------------------------------
+
+const REASONS = [
+  { key: 'almoço', label: 'Almoço' },
+  { key: 'café', label: 'Café' },
+  { key: '', label: 'Outro motivo' },
+];
+
+export function PauseDialog({
+  open,
+  busy,
+  onClose,
+  onConfirm,
+}: {
+  open: boolean;
+  busy: boolean;
+  onClose: () => void;
+  onConfirm: (reason: string, back: string) => Promise<void>;
+}) {
+  const [reason, setReason] = useState('almoço');
+  const [back, setBack] = useState('');
+  useEffect(() => {
+    if (!open) return;
+    setReason('almoço');
+    // Sugere a volta em 1 hora, arredondada para a meia hora seguinte.
+    const d = new Date(Date.now() + 60 * 60000);
+    d.setMinutes(d.getMinutes() < 30 ? 30 : 60, 0, 0);
+    setBack(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`);
+  }, [open]);
+  return (
+    <Modal open={open} title="Pausar a fila" onClose={() => !busy && onClose()}>
+      <div className="space-y-4">
+        <p className="text-sm text-cream/70">Ninguém pega senha nova enquanto estiver pausado. Quem já tem senha continua na fila.</p>
+        <fieldset>
+          <legend className="mb-1.5 text-sm font-semibold text-cream">Motivo</legend>
+          <div className="flex flex-wrap gap-2" role="radiogroup">
+            {REASONS.map((r) => (
+              <button
+                key={r.label}
+                type="button"
+                role="radio"
+                aria-checked={reason === r.key}
+                onClick={() => setReason(r.key)}
+                className={`min-h-11 rounded-xl border px-4 text-[15px] font-semibold ${
+                  reason === r.key ? 'border-gold-500 bg-gold-500 text-white' : 'border-white/15 bg-white/5 text-cream hover:bg-white/10'
+                }`}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <Field label="Volto às" htmlFor="pause-back" hint="Aparece para os clientes na página, na senha e na TV.">
+          <input id="pause-back" type="time" className={`${inputClass} !w-40`} value={back} onChange={(e) => setBack(e.target.value)} />
+        </Field>
+        <div className="flex flex-col gap-2">
+          <Button size="lg" full loading={busy} onClick={() => void onConfirm(reason, back)}>
+            Pausar fila
+          </Button>
+          <Button variant="ghost" full disabled={busy} onClick={onClose}>
+            Cancelar
           </Button>
         </div>
       </div>

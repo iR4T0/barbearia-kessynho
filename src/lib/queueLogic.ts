@@ -118,6 +118,8 @@ const HISTORY_LABEL: Record<string, string> = {
   start_number_set: 'Numeração alterada, próxima senha',
   settings_saved: 'Ajustes salvos',
   notice_set: 'Recado publicado',
+  ticket_recalled: 'Senha chamada de novo',
+  services_saved: 'Tabela de preços salva',
   notice_cleared: 'Recado apagado',
   tickets_renumbered: 'Senhas de hoje renumeradas, primeira',
   ticket_cancelled: 'Senha cancelada',

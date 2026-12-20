@@ -253,4 +253,47 @@ select t.eq('sem o campo mantem a chave', (:'st'::jsonb)->>'youtube_api_key', 'A
 :as_anon
 select t.ok('chave nunca vai para o publico', not (public.get_public_queue('barbearia-a')::text ~ 'AIzaSy'));
 
+\echo '--- Chamar de novo e servicos (0015) ---'
+:as_root
+select t.at('2027-02-20 09:00:00-03');
+:as_a
+select public.admin_open_queue(:'shop_a') as x \gset
+select public.admin_save_services(:'shop_a', '[{"name":"Corte","price_cents":3500,"minutes":30},{"name":"Barba","price_cents":2000},{"name":"Corte + barba","price_cents":5000,"minutes":45}]'::jsonb) as sv \gset
+select t.eq('3 servicos', jsonb_array_length(:'sv'::jsonb)::text, '3');
+select (:'sv'::jsonb)->0->>'id' as svc_corte \gset
+select (:'sv'::jsonb)->1->>'id' as svc_barba \gset
+select t.raises('nome curto', format($$select public.admin_save_services(%L, '[{"name":"x"}]')$$, :'shop_a'), 'INVALID_SERVICE_NAME');
+:as_anon
+select t.eq('publico ve a tabela', public.get_public_queue('barbearia-a')->'services'->2->>'name', 'Corte + barba');
+select public.issue_ticket_online('barbearia-a', 'Com Servico', null, null, :'svc_corte'::uuid) as sx \gset
+select t.eq('cliente ve o servico', (:'sx'::jsonb)->'ticket'->>'service', 'Corte');
+select t.raises('servico de outra loja/inexistente', format($$select public.issue_ticket_online('barbearia-a', 'Xis', null, null, %L)$$, gen_random_uuid()), 'INVALID_SERVICE');
+select public.issue_ticket_online('barbearia-a', 'Sem Servico', null, null) as sy \gset
+select t.eq('sem servico continua funcionando', coalesce((:'sy'::jsonb)->'ticket'->>'service', '-'), '-');
+:as_a
+select (public.admin_add_walkin(:'shop_a', 'Balcao Barba', null, :'svc_barba'::uuid))->>'service' as ws \gset
+select t.eq('balcao com servico', :'ws', 'Barba');
+-- tira a Barba da tabela: fica desativada, senha antiga mantem o nome
+select public.admin_save_services(:'shop_a', jsonb_build_array(jsonb_build_object('id', :'svc_corte', 'name', 'Corte masculino', 'price_cents', 4000))) as sv \gset
+select t.eq('editar mantem o id', (:'sv'::jsonb)->0->>'id', :'svc_corte');
+select t.eq('tabela com 1', jsonb_array_length(:'sv'::jsonb)::text, '1');
+:as_root
+select t.eq('senha antiga mantem o servico', (select s.name from public.tickets t join public.services s on s.id = t.service_id where t.customer_name = 'Balcao Barba'), 'Barba');
+-- chamar de novo
+:as_a
+select (public.admin_call_next(:'shop_a'))->>'id' as cid \gset
+:as_anon
+select public.get_public_queue('barbearia-a')->'queue'->>'current_called_at' as c1 \gset
+:as_root
+select t.at('2027-02-20 09:07:00-03');
+:as_a
+select (public.admin_recall_ticket(:'cid'::uuid))->>'recalls' as rc \gset
+select t.eq('chamou de novo', :'rc', '1');
+:as_anon
+select t.ok('TV ve a nova chamada', public.get_public_queue('barbearia-a')->'queue'->>'current_called_at' <> :'c1');
+select t.raises('anon nao chama de novo', format($$select public.admin_recall_ticket(%L)$$, :'cid'), 'permission denied');
+:as_a
+select public.admin_start_service(:'cid'::uuid) as x \gset
+select t.raises('so chama de novo quem foi chamado', format($$select public.admin_recall_ticket(%L)$$, :'cid'), 'INVALID_TICKET_STATUS');
+
 \echo 'MELHORIAS: TODOS OS TESTES PASSARAM'

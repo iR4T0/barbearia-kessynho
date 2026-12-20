@@ -44,3 +44,15 @@ test('parseYoutube: vídeo, playlist, youtu.be e links inválidos', () => {
   assert.equal(parseYoutube('https://exemplo.com/watch?v=dQw4w9WgXcQ'), null);
   assert.equal(parseYoutube(''), null);
 });
+
+import { formatPrice, parsePrice } from '../../src/lib/format.ts';
+test('preço: formata e lê como o barbeiro digita', () => {
+  assert.equal(formatPrice(3500), 'R$ 35');
+  assert.equal(formatPrice(3550), 'R$ 35,50');
+  assert.equal(formatPrice(null), '');
+  assert.equal(parsePrice('35'), 3500);
+  assert.equal(parsePrice('35,5'), 3550);
+  assert.equal(parsePrice('R$ 40,00'), 4000);
+  assert.equal(parsePrice(''), null);
+  assert.ok(Number.isNaN(parsePrice('abc') as number));
+});

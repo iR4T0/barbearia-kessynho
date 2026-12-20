@@ -394,6 +394,50 @@ try {
     await admin.getByRole('button', { name: 'Pausar', exact: true }).click();
     await TV.getByTestId('tv-music-title').getByText('Pausada', { exact: false }).waitFor({ timeout: 15000 });
   });
+  await step('Chamar de novo: a TV mostra a mesma senha outra vez em tela cheia', async () => {
+    await TV.getByTestId('tv-call').waitFor({ state: 'detached', timeout: 12000 });
+    await admin.getByRole('button', { name: /Chamar de novo/ }).click();
+    await admin.getByText('chamada de novo.', { exact: false }).first().waitFor();
+    await TV.getByTestId('tv-call').getByText('300').waitFor({ timeout: 15000 });
+    await admin.getByRole('button', { name: /Chamar de novo \(2ª vez\)/ }).waitFor();
+  });
+
+  await step('Tabela de preços: barbeiro cadastra nos Ajustes, aparece na página e o cliente escolhe o serviço', async () => {
+    await admin.getByRole('button', { name: 'Ajustes', exact: true }).click();
+    const dlg = admin.getByRole('dialog');
+    await dlg.getByLabel('Limite de senhas pelo celular por dia').fill('');
+    await dlg.getByRole('button', { name: 'Adicionar serviço' }).click();
+    await dlg.getByLabel('Serviço 1', { exact: true }).fill('Corte');
+    await dlg.getByLabel('Preço do serviço 1').fill('35');
+    await dlg.getByRole('button', { name: 'Adicionar serviço' }).click();
+    await dlg.getByLabel('Serviço 2', { exact: true }).fill('Corte + barba');
+    await dlg.getByLabel('Preço do serviço 2').fill('50,00');
+    await dlg.getByRole('button', { name: 'Adicionar serviço' }).click();
+    await dlg.getByLabel('Serviço 3', { exact: true }).fill('Barba');
+    await dlg.getByLabel('Preço do serviço 3').fill('abc');
+    await dlg.getByRole('button', { name: 'Salvar ajustes' }).click();
+    await dlg.getByText('Preço inválido em "Barba"').waitFor();
+    await dlg.getByLabel('Preço do serviço 3').fill('20');
+    await dlg.getByLabel('Serviço 3', { exact: true }).scrollIntoViewIfNeeded();
+    await shot(admin, '39-admin-precos');
+    await dlg.getByRole('button', { name: 'Salvar ajustes' }).click();
+    await admin.getByText('Ajustes salvos.').first().waitFor();
+    const p = await newPage(mobile);
+    await p.goto(`${BASE}/`);
+    await p.getByTestId('price-list').getByText('R$ 50').waitFor(RT);
+    await p.getByTestId('price-list').scrollIntoViewIfNeeded();
+    await shot(p, '40-cliente-precos');
+    await p.getByRole('button', { name: 'Pegar minha senha' }).click();
+    await p.getByLabel('Seu nome').fill('Cliente Corte');
+    await p.getByRole('radio', { name: /Corte \+ barba/ }).click();
+    await shot(p, '41-cliente-escolhe-servico');
+    await p.getByRole('button', { name: 'Confirmar senha' }).click();
+    await p.waitForURL(/\/senha\/[0-9a-f]{64}$/);
+    eq((await p.getByTestId('ticket-service').innerText()).trim(), '· Corte + barba', 'serviço na senha');
+    const n = (await p.getByTestId('ticket-number').innerText()).trim();
+    await admin.getByTestId(`ticket-service-${Number(n)}`).getByText('Corte + barba').waitFor(RT);
+    await p.context().close();
+  });
 } catch {
   /* mensagem já impressa em step() */
 }

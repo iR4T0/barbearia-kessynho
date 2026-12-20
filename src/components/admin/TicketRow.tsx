@@ -29,6 +29,7 @@ export function TicketRow({ ticket: t, busy, shopName, onSkip, onCancel, onResto
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="truncate text-base font-semibold text-cream">{t.name}</span>
             <StatusBadge status={t.status} />
+            {t.service ? <span className="text-sm font-semibold text-cream/80" data-testid={`ticket-service-${t.number}`}>{t.service}</span> : null}
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-cream/60">
             <span>Emitida às {formatTime(t.issued_at)}</span>

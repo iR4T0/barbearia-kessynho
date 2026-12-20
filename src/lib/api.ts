@@ -13,6 +13,7 @@ import type {
   PublicQueue,
   ShopNotice,
   MusicState,
+  Service,
   TicketView,
 } from './types';
 
@@ -41,12 +42,13 @@ export const tvMusicAdvance = (slug: string, version: number) =>
 export const withdrawTicket = (token: string) =>
   rpc<TicketView>('withdraw_ticket_by_token', { p_token: token });
 
-export const issueTicketOnline = (slug: string, name: string, phone: string, requestId: string) =>
+export const issueTicketOnline = (slug: string, name: string, phone: string, requestId: string, serviceId?: string | null) =>
   rpc<TicketView>('issue_ticket_online', {
     p_slug: slug,
     p_name: name,
     p_phone: phone.trim() === '' ? null : phone,
     p_request_id: requestId,
+    p_service: serviceId ?? null,
   });
 
 // --- Barbeiro (login obrigatório; o banco confere se é da equipe) ----------
@@ -71,12 +73,16 @@ export const adminPauseQueue = (shopId: string) => rpc('admin_pause_queue', { p_
 export const adminResumeQueue = (shopId: string) => rpc('admin_resume_queue', { p_shop: shopId });
 export const adminCloseQueue = (shopId: string) => rpc('admin_close_queue', { p_shop: shopId });
 
-export const adminAddWalkin = (shopId: string, name: string, phone: string) =>
+export const adminAddWalkin = (shopId: string, name: string, phone: string, serviceId?: string | null) =>
   rpc<AdminTicket>('admin_add_walkin', {
     p_shop: shopId,
     p_name: name.trim() === '' ? null : name,
     p_phone: phone.trim() === '' ? null : phone,
+    p_service: serviceId ?? null,
   });
+export const adminRecallTicket = (ticketId: string) => rpc<AdminTicket>('admin_recall_ticket', { p_ticket_id: ticketId });
+export const adminSaveServices = (shopId: string, items: { id?: string; name: string; price_cents: number | null; minutes: number | null }[]) =>
+  rpc<Service[]>('admin_save_services', { p_shop: shopId, p_items: items });
 
 export const adminCallNext = (shopId: string) => rpc<AdminTicket>('admin_call_next', { p_shop: shopId });
 export const adminStartService = (ticketId: string) =>

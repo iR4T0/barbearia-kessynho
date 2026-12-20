@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { adminGetSettings, adminSaveSettings } from '../../lib/api';
+import { adminGetSettings, adminSaveServices, adminSaveSettings } from '../../lib/api';
 import { friendlyMessage } from '../../lib/errors';
-import { formatStoredPhone, maskPhone } from '../../lib/format';
+import { formatPrice, formatStoredPhone, maskPhone, parsePrice } from '../../lib/format';
 import { Button } from '../Button';
 import { Modal } from '../Modal';
 import { ErrorBox, Field, inputClass } from '../ui';
@@ -27,6 +27,7 @@ interface Form {
   instagram: string;
   tv_youtube: string;
   youtube_api_key: string;
+  services: { id?: string; name: string; price: string }[];
 }
 
 /** Ajustes que o próprio barbeiro muda: dias da fila, limites e informações da página. */
@@ -52,6 +53,7 @@ export function SettingsDialog({ open, shopId, onClose, onSaved }: { open: boole
           instagram: s.instagram ?? '',
           tv_youtube: s.tv_youtube ?? '',
           youtube_api_key: s.youtube_api_key ?? '',
+          services: (s.services ?? []).map((x) => ({ id: x.id, name: x.name, price: x.price_cents != null ? formatPrice(x.price_cents).replace('R$ ', '') : '' })),
         }),
       )
       .catch((e) => setError(friendlyMessage(e)));
@@ -62,10 +64,18 @@ export function SettingsDialog({ open, shopId, onClose, onSaved }: { open: boole
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!form || busy) return;
+    const items = form.services
+      .filter((x) => x.name.trim() || x.price.trim())
+      .map((x) => ({ id: x.id, name: x.name.trim(), price_cents: parsePrice(x.price), minutes: null }));
+    const bad = items.find((x) => x.price_cents !== null && Number.isNaN(x.price_cents));
+    if (bad) return setError(`Preço inválido em "${bad.name || 'serviço'}". Use só números, ex.: 35 ou 35,50.`);
+    if (items.some((x) => x.name.length < 2)) return setError('Cada serviço precisa de um nome.');
     setBusy(true);
     setError(null);
     try {
-      await adminSaveSettings(shopId, { ...form });
+      const { services: _ignored, ...rest } = form;
+      await adminSaveSettings(shopId, rest);
+      await adminSaveServices(shopId, items);
       onSaved();
       onClose();
     } catch (err) {
@@ -127,6 +137,45 @@ export function SettingsDialog({ open, shopId, onClose, onSaved }: { open: boole
                 onChange={(e) => set('default_service_minutes', e.target.value.replace(/\D/g, '').slice(0, 3))}
               />
             </Field>
+          </section>
+
+          <section className="space-y-3 border-t border-white/10 pt-5" aria-label="Serviços e preços">
+            <h3 className="font-bold text-cream">Serviços e preços</h3>
+            <p className="text-sm text-cream/60">Aparecem na página do cliente, e ele escolhe o serviço ao pegar a senha.</p>
+            {form.services.map((sv, i) => (
+              <div key={sv.id ?? `novo-${i}`} className="flex items-center gap-2">
+                <input
+                  aria-label={`Serviço ${i + 1}`}
+                  className={inputClass}
+                  value={sv.name}
+                  maxLength={60}
+                  placeholder="Ex.: Corte"
+                  onChange={(e) => set('services', form.services.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
+                />
+                <div className="relative w-32 shrink-0">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-cream/50">R$</span>
+                  <input
+                    aria-label={`Preço do serviço ${i + 1}`}
+                    inputMode="decimal"
+                    className={`${inputClass} pl-9`}
+                    value={sv.price}
+                    placeholder="35"
+                    onChange={(e) => set('services', form.services.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))}
+                  />
+                </div>
+                <button
+                  type="button"
+                  aria-label={`Tirar serviço ${i + 1}`}
+                  className="grid size-11 shrink-0 place-items-center rounded-xl text-xl text-cream/55 hover:bg-white/5 hover:text-cream"
+                  onClick={() => set('services', form.services.filter((_, j) => j !== i))}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+            <Button variant="dark" size="sm" disabled={form.services.length >= 30} onClick={() => set('services', [...form.services, { name: '', price: '' }])}>
+              Adicionar serviço
+            </Button>
           </section>
 
           <section className="space-y-4 border-t border-white/10 pt-5">

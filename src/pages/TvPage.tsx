@@ -110,6 +110,23 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
   }, [soundOn]);
 
   const current = data && data.found ? (data.queue?.current_number ?? null) : undefined;
+  const calledAt = data && data.found ? (data.queue?.current_called_at ?? null) : null;
+  const prevCalledAt = useRef<string | null | undefined>(undefined);
+
+  // "Chamar de novo": mesma senha, horário de chamada novo.
+  useEffect(() => {
+    const prev = prevCalledAt.current;
+    prevCalledAt.current = calledAt;
+    if (prev === undefined || prev === null || calledAt === null || prev === calledAt) return;
+    if (current == null || prevNumber.current !== current) return; // número novo: o efeito de baixo cuida
+    setCalling(current);
+    musicRef.current?.duck();
+    if (soundOn) {
+      playChime(audioRef.current);
+      window.setTimeout(() => speak(speechText(current)), 900);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [calledAt]);
 
   // Chamada nova: número na tela inteira + som + voz
   useEffect(() => {
