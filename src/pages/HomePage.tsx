@@ -12,7 +12,8 @@ import { DAY_NAMES, fmtDay, fmtTime, nextQueueDay, nowIn, openNow, parseHours, W
 import { etaClock, formatPrice, formatTicketNumber, formatWait, pluralize, weekdaysText } from '../lib/format';
 import { isActiveStatus, STATUS_LABEL } from '../lib/queueLogic';
 import { Link, navigate } from '../lib/router';
-import { loadTicketTokens, removeTicketToken } from '../lib/storage';
+import { closeLastDone, loadLastDone, loadTicketTokens, removeTicketToken, saveLastDone } from '../lib/storage';
+import { ReviewCard } from '../components/ReviewCard';
 import type { NotFound, PublicQueue, QueueState, TicketView } from '../lib/types';
 
 const STATE_LABEL: Record<QueueState, { label: string; dot: string }> = {
@@ -42,6 +43,8 @@ export function HomePage({ slug }: { slug: string }) {
   const [shopId, setShopId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [myTickets, setMyTickets] = useState<TicketView[]>([]);
+  /** Este celular teve um corte terminado há pouco: mostra "Curtiu o corte?". */
+  const [lastDone, setLastDone] = useState(() => loadLastDone(slug) !== null);
 
   const { data, error, loading, live, refresh } = useLiveData<PublicQueue | NotFound>({
     fetcher: async () => {
@@ -69,11 +72,13 @@ export function HomePage({ slug }: { slug: string }) {
         for (const [t, view] of pairs) {
           if (!view) continue; // sem internet agora: tenta de novo depois
           // Senha que não existe mais ou já terminou (atendida, cancelada, outro dia): sai da lista.
+          if (view.found && view.ticket.status === 'done') saveLastDone(slug, t);
           if (!view.found || !isActiveStatus(view.ticket.status) || view.queue.state === 'ended') removeTicketToken(slug, t);
           else active.push(view);
         }
         active.sort((x, y) => x.ticket.number - y.ticket.number);
         setMyTickets(active);
+        setLastDone(loadLastDone(slug) !== null);
       })
       .catch(() => undefined);
     return () => {
@@ -151,9 +156,15 @@ export function HomePage({ slug }: { slug: string }) {
       <section className="ticket-paper mt-8 text-center">
         <div className="px-6 pb-6 pt-6">
           <p className="text-sm font-medium text-[#5b6476]">Senha atual</p>
-          <p className="ticket-number mt-1 text-[5.5rem]" aria-label={`Senha atual ${formatTicketNumber(queue?.current_number)}`}>
-            {formatTicketNumber(queue?.current_number)}
-          </p>
+          {queue?.current_number != null ? (
+            <p className="ticket-number mt-1 text-[5.5rem]" aria-label={`Senha atual ${formatTicketNumber(queue.current_number)}`}>
+              {formatTicketNumber(queue.current_number)}
+            </p>
+          ) : (
+            <p className="mt-3 font-display text-2xl text-[#141a26]" data-testid="no-current-home">
+              {data.state === 'open' ? 'Ninguém na cadeira' : 'Sem atendimento agora'}
+            </p>
+          )}
         </div>
         <div className="ticket-perf px-6 py-4 text-[15px] text-[#3a4252]">
           <p>
@@ -193,6 +204,18 @@ export function HomePage({ slug }: { slug: string }) {
         </div>
       ) : note ? (
         <p className="mt-5 text-center text-[15px] leading-relaxed text-cream/70">{note}</p>
+      ) : null}
+
+      {lastDone && info?.google_review ? (
+        <div className="mt-5">
+          <ReviewCard
+            url={info.google_review}
+            onClose={() => {
+              closeLastDone(slug);
+              setLastDone(false);
+            }}
+          />
+        </div>
       ) : null}
 
       {activeTickets.length > 0 ? (

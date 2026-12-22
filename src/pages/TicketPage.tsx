@@ -9,6 +9,7 @@ import { useToast } from "../components/Toast";
 import { Card, ErrorBox } from "../components/ui";
 import { useLiveData } from "../hooks/useLiveData";
 import { getPublicQueue, getTicketByToken, withdrawTicket } from "../lib/api";
+import { ReviewCard } from "../components/ReviewCard";
 import { createAudio, playChime } from "../lib/chime";
 import { friendlyMessage } from "../lib/errors";
 import { etaClock, formatTicketNumber, formatWait } from "../lib/format";
@@ -22,6 +23,7 @@ import { Link } from "../lib/router";
 import {
   loadTicketToken,
   removeTicketToken,
+  saveLastDone,
   saveTicketToken,
 } from "../lib/storage";
 import type { NotFound, TicketView } from "../lib/types";
@@ -178,6 +180,7 @@ export function TicketPage({ token }: { token: string }) {
   const shopSlug = view?.shop.slug;
   useEffect(() => {
     if (!isDone || !shopSlug) return;
+    saveLastDone(shopSlug, token);
     let alive = true;
     getPublicQueue(shopSlug)
       .then((r) => alive && r.found && setReviewUrl(r.info?.google_review ?? null))
@@ -314,18 +317,35 @@ export function TicketPage({ token }: { token: string }) {
                 {aheadText(view.people_ahead)}
               </p>
             ) : null}
+            {waiting && view.people_ahead !== null && view.people_ahead > 0 && view.people_ahead <= 8 ? (
+              // A fila desenhada: a cadeira, quem está na frente e você.
+              <div className="mt-3 flex items-center justify-center gap-1.5" data-testid="queue-dots" aria-hidden="true">
+                <svg viewBox="0 0 24 24" className="size-5 text-[#141a26]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <circle cx="6" cy="18" r="3" /><circle cx="18" cy="18" r="3" /><path d="M8 16L18 3M16 16L6 3" />
+                </svg>
+                {Array.from({ length: view.people_ahead }, (_, i) => (
+                  <span key={i} className="size-2.5 rounded-full bg-[#b9bfcb]" />
+                ))}
+                <span className="rounded-full bg-gold-500 px-2 py-0.5 text-xs font-bold text-white">Você</span>
+              </div>
+            ) : null}
             {waiting &&
             view.estimated_wait_minutes != null &&
             view.estimated_wait_minutes > 0 ? (
-              <p className="mt-0.5" data-testid="wait-estimate">
-                Espera estimada:{" "}
-                <strong className="text-gold-600">
-                  {formatWait(view.estimated_wait_minutes)}
-                </strong>
-                <span className="text-[#5b6476]" data-testid="wait-clock"> · lá pelas {etaClock(view.estimated_wait_minutes)}</span>
-              </p>
+              <div className="mt-3 grid grid-cols-2 divide-x divide-[#ddd6c8] rounded-xl bg-[#f0ebe1]" data-testid="wait-estimate">
+                <div className="px-2 py-2.5">
+                  <p className="text-xs font-medium text-[#5b6476]">Espera estimada</p>
+                  <p className="text-lg font-bold text-gold-600">{formatWait(view.estimated_wait_minutes)}</p>
+                </div>
+                <div className="px-2 py-2.5">
+                  <p className="text-xs font-medium text-[#5b6476]">Sua vez lá pelas</p>
+                  <p className="text-lg font-bold text-[#141a26]" data-testid="wait-clock">{etaClock(view.estimated_wait_minutes)}</p>
+                </div>
+              </div>
             ) : null}
-            {queue.current_number !== ticket.number ? (
+            {queue.current_number == null && waiting ? (
+              <p className="mt-2 text-sm text-[#5b6476]">Ninguém na cadeira agora.</p>
+            ) : queue.current_number !== ticket.number ? (
               <p className={waiting ? "mt-2 text-sm text-[#5b6476]" : ""}>
                 Agora atendendo:{" "}
                 <strong className="text-[#141a26]">
@@ -380,27 +400,7 @@ export function TicketPage({ token }: { token: string }) {
         )
       ) : null}
 
-      {ticket.status === "done" && reviewUrl ? (
-        <section className="rounded-2xl bg-graphite-700 px-5 py-5 text-center" data-testid="google-review">
-          <p className="flex justify-center gap-1 text-gold-400" aria-hidden="true">
-            {[0, 1, 2, 3, 4].map((i) => (
-              <svg key={i} viewBox="0 0 24 24" className="size-6" fill="currentColor">
-                <path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.5L12 17.3l-5.9 3.2 1.3-6.5-4.9-4.6 6.6-.8z" />
-              </svg>
-            ))}
-          </p>
-          <p className="mt-2 font-display text-xl text-cream">Curtiu o corte?</p>
-          <p className="mt-1 text-[15px] text-cream/70">Deixe sua avaliação no Google. Leva 10 segundos e ajuda muito a barbearia.</p>
-          <a
-            href={reviewUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-gold-500 px-4 font-semibold text-white hover:bg-gold-600"
-          >
-            Avaliar no Google
-          </a>
-        </section>
-      ) : null}
+      {ticket.status === "done" && reviewUrl ? <ReviewCard url={reviewUrl} /> : null}
 
       {queue.state === "paused" && !finished ? (
         <p className="rounded-xl border border-warn/40 bg-warn/10 px-4 py-3 text-center text-sm text-amber-100">

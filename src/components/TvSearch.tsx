@@ -1,3 +1,4 @@
+import { tvGet, tvSet } from '../lib/tvStore';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { tvRemote } from '../lib/api';
 import { friendlyMessage } from '../lib/errors';
@@ -12,20 +13,11 @@ const BACK_KEYS = new Set(['Escape', 'GoBack', 'BrowserBack', 'Back']);
 const BACK_CODES = new Set([461, 10009, 27]);
 
 export function readCode(): string {
-  try {
-    return window.localStorage.getItem(CODE_KEY) ?? '';
-  } catch {
-    return '';
-  }
+  return tvGet(CODE_KEY) ?? '';
 }
 
 export function saveCode(code: string) {
-  try {
-    if (code) window.localStorage.setItem(CODE_KEY, code);
-    else window.localStorage.removeItem(CODE_KEY);
-  } catch {
-    /* sem armazenamento: pede o código de novo da próxima vez */
-  }
+  tvSet(CODE_KEY, code || null);
 }
 
 /**

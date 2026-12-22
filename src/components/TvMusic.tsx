@@ -1,3 +1,4 @@
+import { tvGet, tvSet } from '../lib/tvStore';
 import { type ReactNode, forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { loadYoutubeApi, parseYoutube, radioList, type YtPlayer } from '../lib/youtube';
 import type { MusicState } from '../lib/types';
@@ -30,7 +31,7 @@ interface SavedPos {
 }
 function readPos(seed: string): SavedPos | null {
   try {
-    const v = JSON.parse(window.localStorage.getItem(POS_KEY) ?? 'null') as SavedPos | null;
+    const v = JSON.parse(tvGet(POS_KEY) ?? 'null') as SavedPos | null;
     if (!v || v.seed !== seed || !v.vid || Date.now() - v.at > POS_MAX_AGE) return null;
     return v;
   } catch {
@@ -38,11 +39,9 @@ function readPos(seed: string): SavedPos | null {
   }
 }
 function writePos(v: SavedPos) {
-  try {
-    window.localStorage.setItem(POS_KEY, JSON.stringify(v));
-  } catch {
-    /* sem armazenamento */
-  }
+  // Guarda da música atual em diante (até 50), para caber também no cookie.
+  const list = v.list && v.list[v.index] === v.vid ? v.list.slice(v.index, v.index + 50) : undefined;
+  tvSet(POS_KEY, JSON.stringify({ ...v, list, index: list ? 0 : v.index }));
 }
 
 interface Props {
@@ -132,6 +131,9 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
         if (!q || !shouldPlay() || live.current.current?.id !== id) return;
         const vid = safeGet(() => q.getVideoData?.()?.video_id);
         const st = safeGet(() => q.getPlayerState());
+        // No rádio o YouTube pode já ter passado para a próxima do Mix: isso é a troca dando certo.
+        const inMix = !!vid && vid !== id && (safeGet(() => q.getPlaylist()) ?? []).includes(id);
+        if (inMix && (st === PLAYING || st === 3)) return;
         if (vid !== id || (st !== PLAYING && st !== 3)) setGen((g) => g + 1);
       }, 6000);
     }

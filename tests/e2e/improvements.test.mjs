@@ -180,8 +180,9 @@ try {
     await takeTicket(B, 'Bruno');
     await takeTicket(C, 'Caio');
     eq((await C.getByTestId('ticket-number').innerText()).trim(), '003', 'número');
-    eq((await C.getByTestId('wait-estimate').innerText()).split(' · ')[0].trim(), 'Espera estimada: cerca de 1h', 'estimativa');
-    if (!/lá pelas \d{1,2}h/.test(await C.getByTestId('wait-estimate').innerText())) throw new Error('falta o horário previsto');
+    if (!(await C.getByTestId('wait-estimate').innerText()).includes('cerca de 1h')) throw new Error('estimativa');
+    if (!/^\d{1,2}h(\d{2})?$/.test((await C.getByTestId('wait-clock').innerText()).trim())) throw new Error('falta o horário previsto');
+    eq(await C.getByTestId('queue-dots').locator('span.rounded-full.size-2\\.5').count(), 2, 'fila desenhada com 2 na frente');
     // Hora de sair: C leva 15 min (ainda não é hora); B leva 30 min e a espera dele é ~30 min: hora de sair
     await C.getByTestId('travel').getByRole('button', { name: '15 min' }).click();
     await C.getByTestId('travel').getByText('A gente avisa quando for hora de sair', { exact: false }).waitFor();
@@ -295,7 +296,7 @@ try {
     // 002 e 003 atendidos em 20 min cada (a 004 em 0 min não conta); aguardando: 005. Nova senha 006 tem 1 à frente.
     const p = await newPage(mobile);
     await takeTicket(p, 'Dora'); // 006, 1 à frente (005)
-    eq((await p.getByTestId('wait-estimate').innerText()).split(' · ')[0].trim(), 'Espera estimada: cerca de 20 min', 'estimativa aprendida');
+    if (!(await p.getByTestId('wait-estimate').innerText()).includes('cerca de 20 min')) throw new Error('estimativa aprendida');
     await p.context().close();
   });
 
@@ -443,9 +444,15 @@ try {
     // Recarregar a página continua do Mix onde estava (não volta para a primeira pesquisada)
     await TV.evaluate(() => { window.__ytAuto(); window.__ytAuto(); });
     await TV.waitForFunction(() => (localStorage.getItem('tv-music-pos') ?? '').includes('radio000002'), null, RT);
+    // Navegador de TV que apaga o localStorage ao recarregar: a cópia no cookie segura
+    await TV.evaluate(() => localStorage.clear());
     await TV.reload();
     await TV.getByTestId('tv-current').waitFor();
-    await TV.keyboard.press('Enter');
+    // OK do controle em modo setinha (clique) só liga o som: não abre a pesquisa
+    const vpTv = TV.viewportSize();
+    await TV.mouse.click(vpTv.width - 420, 80);
+    await TV.waitForTimeout(1500);
+    eq(await TV.getByTestId('tv-search').count(), 0, 'recarregar e apertar OK não abre a pesquisa');
     await ytWait(TV, () => window.__ytCalls.includes('playlistarr:radio000002') || (window.__ytCalls.includes('cueplaylistarr:radio000002') && window.__ytCalls.includes('play')), RT);
     eq(await TV.evaluate(() => window.__ytPlayer.vid), 'radio000002', 'continuou da música que estava tocando');
     await admin.getByTestId('music-results').getByRole('button', { name: 'Depois desta' }).nth(1).click();
@@ -538,6 +545,16 @@ try {
             const b = el.getBoundingClientRect();
             if (b.left < -1 || b.top < -1 || b.right > vw + 1 || b.bottom > vh + 1) out.push(`${id} cortado (${Math.round(b.right)}x${Math.round(b.bottom)})`);
           }
+          // Senha e próximas não podem ficar uma por cima da outra; QR com tamanho para mirar
+          const cur = document.querySelector('[data-testid="tv-current"]')?.closest('.ticket-paper');
+          const nxt = document.querySelector('[data-testid="tv-next"]');
+          const qrEl = document.querySelector('[data-testid="tv-qr"]');
+          if (cur && nxt && nxt.getBoundingClientRect().top < cur.getBoundingClientRect().bottom - 1) out.push('próximas por cima da senha');
+          if (cur && cur.scrollHeight > cur.clientHeight + 2) out.push('senha cortada');
+          if (qrEl && qrEl.scrollHeight > qrEl.clientHeight + 2) out.push('quadro do QR cortado');
+          if (nxt && qrEl && qrEl.getBoundingClientRect().top < nxt.getBoundingClientRect().bottom - 1) out.push('QR por cima das próximas');
+          const qrImg = qrEl?.querySelector('svg');
+          if (qrImg && qrImg.getBoundingClientRect().height < vh * 0.12) out.push(`QR pequeno (${Math.round(qrImg.getBoundingClientRect().height)}px)`);
           // Nada dentro da tela pode passar da borda (nem texto encavalado para fora)
           const main = document.querySelector('main');
           for (const el of main ? main.querySelectorAll('*') : []) {
@@ -829,6 +846,7 @@ try {
     await shot(p, '41-cliente-escolhe-servico');
     await p.getByRole('button', { name: 'Confirmar senha' }).click();
     await p.waitForURL(/\/senha\/[0-9a-f]{64}$/);
+    const firstUrl = p.url();
     eq((await p.getByTestId('ticket-service').innerText()).trim(), '· Corte + barba', 'serviço na senha');
     const n = (await p.getByTestId('ticket-number').innerText()).trim();
     await tabTo(admin, 'Fila');
@@ -849,6 +867,19 @@ try {
     await mine.getByText('Cliente Corte').waitFor();
     eq(await mine.getByRole('link', { name: /Ver a senha/ }).count(), 2, 'as duas senhas no celular');
     await shot(p, '68-cliente-duas-senhas');
+    // Depois do corte: a senha mostra "Curtiu o corte?" com o botão do Google
+    await p.goto(firstUrl);
+    await tabTo(admin, 'Fila');
+    for (let i = 0; i < 10 && (await p.getByTestId('google-review').count()) === 0; i++) {
+      const btn = admin.getByRole('button', { name: /^(Chamar próximo|Finalizar atendimento)$/ });
+      if (await btn.count()) await btn.first().click();
+      await p.waitForTimeout(1500);
+    }
+    await p.getByTestId('google-review').getByRole('link', { name: /Avaliar no Google/ }).waitFor(RT);
+    await shot(p, '70-cliente-avaliar-google');
+    // E na página inicial do mesmo celular também
+    await p.goto(`${BASE}/`);
+    await p.getByTestId('google-review').waitFor(RT);
     await p.context().close();
   });
 } catch {

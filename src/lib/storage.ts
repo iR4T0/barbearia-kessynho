@@ -62,6 +62,32 @@ export function removeTicketToken(slug: string, token: string): void {
   storeTokens(slug, loadTicketTokens(slug).filter((t) => t !== token));
 }
 
+const DONE_KEY = (slug: string) => `barbearia:done:${slug}`;
+/** Último corte terminado neste aparelho: a página inicial mostra "Curtiu o corte?" por algumas horas. */
+export function saveLastDone(slug: string, token: string): void {
+  try {
+    const old = JSON.parse(safeGet(local(), DONE_KEY(slug)) ?? 'null');
+    if (old?.token === token) return; // já guardado (não reabre se a pessoa fechou)
+  } catch {
+    /* ignora */
+  }
+  safeSet(local(), DONE_KEY(slug), JSON.stringify({ token, at: Date.now(), closed: false }));
+}
+export function loadLastDone(slug: string): { token: string; at: number; closed: boolean } | null {
+  try {
+    const v = JSON.parse(safeGet(local(), DONE_KEY(slug)) ?? 'null');
+    if (!v || typeof v.token !== 'string' || typeof v.at !== 'number') return null;
+    if (v.closed || Date.now() - v.at > 8 * 60 * 60 * 1000) return null;
+    return v;
+  } catch {
+    return null;
+  }
+}
+export function closeLastDone(slug: string): void {
+  const v = loadLastDone(slug);
+  if (v) safeSet(local(), DONE_KEY(slug), JSON.stringify({ ...v, closed: true }));
+}
+
 export function newUuid(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
   // Fallback para navegadores muito antigos

@@ -1,3 +1,4 @@
+import { tvGet, tvSet } from '../lib/tvStore';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createAudio, playCallSound, type CallSoundType } from '../lib/chime';
 import { useLiveData } from '../hooks/useLiveData';
@@ -204,6 +205,8 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
     const onKey = (e: KeyboardEvent) => {
       const dir = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd' }[e.key];
       if (!dir) return;
+      // Botões do topo escondidos não ocupam lugar: mostra antes de medir, para a seta achar o vizinho certo.
+      document.querySelector('.tv-header-ctl.is-hidden')?.classList.remove('is-hidden');
       const btns = Array.from(document.querySelectorAll<HTMLElement>('[data-tv-btn]')).filter((b) => b.offsetParent !== null);
       if (!btns.length) return;
       e.preventDefault();
@@ -228,6 +231,12 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
       if (b && document.activeElement !== b) b.focus();
     };
     const onClick = (e: MouseEvent) => {
+      // O mesmo OK que ligou o som (ao recarregar) não aperta botão nenhum (ex.: não abre a pesquisa).
+      if (Date.now() - unlockedAt.current < 1200) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
       const t = e.target as HTMLElement | null;
       if (t?.closest?.('button, a, input, textarea, select, [data-tv-btn], [data-nav]')) return;
       const b = magnetTarget(e.clientX, e.clientY, visibleBtns(), window.innerHeight * 0.3)
@@ -299,18 +308,9 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
     if (current === undefined) return; // ainda carregando
     const prev = prevKey.current;
     prevKey.current = key;
-    let last: string | null = null;
-    try {
-      last = window.localStorage.getItem(LAST_CALL_KEY);
-    } catch {
-      /* sem armazenamento */
-    }
+    const last = tvGet(LAST_CALL_KEY);
     if (!shouldAnnounceCall(prev, key, last) || current === null) return;
-    try {
-      window.localStorage.setItem(LAST_CALL_KEY, key as string);
-    } catch {
-      /* sem armazenamento */
-    }
+    tvSet(LAST_CALL_KEY, key as string);
     prevNumber.current = current;
     setCalling({ n: current, key: key as string });
     musicRef.current?.duck();
@@ -338,9 +338,11 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
   }, [calling?.key]);
 
   const enabledRef = useRef(false);
+  const unlockedAt = useRef(0);
   function enableSound() {
     if (enabledRef.current) return;
     enabledRef.current = true;
+    unlockedAt.current = Date.now();
     try {
       if (!audioRef.current) audioRef.current = createAudio();
       void audioRef.current?.resume();
@@ -619,15 +621,13 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
           <section className="flex min-h-0 flex-col gap-[calc(var(--u)*2.2)]">
             {showQueue ? (
               <>
-                <TicketPaper q={q} compact />
-                <NextList next={next} names={q?.next_names} more={more} emptyText={hasCurrent ? 'Ninguém esperando' : null} compact />
+                <div className="shrink-0"><TicketPaper q={q} compact /></div>
+                <div className="shrink-0"><NextList next={next} names={q?.next_names} more={more} emptyText={hasCurrent ? 'Ninguém esperando' : null} compact /></div>
               </>
             ) : (
-              <StateText state={data.state} q={q} compact />
+              <div className="shrink-0"><StateText state={data.state} q={q} compact /></div>
             )}
-            <div className="mt-auto">
-              <QrBlock url={clientUrl} short={clientShort} wait={takingOnline ? (q?.estimated_wait_minutes ?? null) : null} taking={takingOnline} compact />
-            </div>
+            <QrPanel url={clientUrl} short={clientShort} wait={takingOnline ? (q?.estimated_wait_minutes ?? null) : null} taking={takingOnline} />
           </section>
         </div>
       ) : showQueue ? (
@@ -882,6 +882,58 @@ function StateText({ state, q, compact = false }: { state: QueueState; q: Public
           {q.waiting_count} {pluralize(q.waiting_count, 'pessoa aguardando', 'pessoas aguardando')}
         </p>
       ) : null}
+    </div>
+  );
+}
+
+/** QR embaixo da fila, ocupando o espaço que sobra.
+ *  Com espaço: em pé, QR grande no meio. Com a fila cheia: deitado (QR ao lado do texto), sem empurrar a senha. */
+function QrPanel({ url, short, wait, taking }: { url: string; short: string; wait: number | null; taking: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [tall, setTall] = useState(true);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      const u = Math.min(window.innerHeight, window.innerWidth * 0.5625) / 100;
+      setTall(el.clientHeight >= u * 34);
+    };
+    measure();
+    const RO = (window as unknown as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
+    if (RO) {
+      const ro = new RO(measure);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, []);
+  const title = taking ? 'Pegue sua senha pelo celular' : 'Acompanhe a fila pelo celular';
+  const waitLine =
+    wait != null && wait > 0 ? (
+      <>
+        Espera agora: <strong className="whitespace-nowrap text-gold-300">{formatWait(wait)}</strong>
+      </>
+    ) : null;
+  return (
+    <div ref={ref} className="flex min-h-[calc(var(--u)*18)] flex-1 overflow-hidden rounded-[calc(var(--u)*2.4)] bg-graphite-700" data-testid="tv-qr" data-layout={tall ? 'tall' : 'wide'}>
+      {tall ? (
+        <div className="flex w-full flex-col items-center justify-center p-[calc(var(--u)*2)] text-center">
+          <p className="font-display text-[length:calc(var(--u)*3.2)] leading-tight text-cream">{title}</p>
+          <QrCode value={url} className="mt-[calc(var(--u)*1.6)] size-[calc(var(--u)*24)] shrink-0 rounded-[calc(var(--u)*1.2)]" title="QR Code para pegar senha pelo celular" />
+          <p className="mt-[calc(var(--u)*1.2)] max-w-full truncate text-[length:calc(var(--u)*2)] text-cream/60">{short}</p>
+          {waitLine ? <p className="mt-[calc(var(--u)*0.4)] text-[length:calc(var(--u)*2.2)] text-cream/60">{waitLine}</p> : null}
+        </div>
+      ) : (
+        <div className="flex w-full items-center gap-[1.2vw] p-[calc(var(--u)*1.6)]">
+          <QrCode value={url} className="size-[calc(var(--u)*15)] shrink-0 rounded-[calc(var(--u)*1)]" title="QR Code para pegar senha pelo celular" />
+          <div className="min-w-0">
+            <p className="font-display text-[length:calc(var(--u)*2.7)] leading-tight text-cream">{title}</p>
+            <p className="mt-[calc(var(--u)*0.6)] truncate text-[length:calc(var(--u)*1.8)] text-cream/60">{short}</p>
+            {waitLine ? <p className="mt-[calc(var(--u)*0.4)] text-[length:calc(var(--u)*1.9)] text-cream/60">{waitLine}</p> : null}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
