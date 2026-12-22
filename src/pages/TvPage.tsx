@@ -6,7 +6,7 @@ import { friendlyMessage } from '../lib/errors';
 import { callKey, shouldAnnounceCall, speechText } from '../lib/announce';
 import { formatPrice, formatStoredPhone, formatTicketNumber, formatWait, pluralize } from '../lib/format';
 import { nowIn, openNow, parseHours } from '../lib/hours';
-import { useWeather, WEATHER_PLACE } from '../lib/weather';
+import { useWeather, WEATHER_PLACE, type WeatherKind } from '../lib/weather';
 import { QrCode } from '../components/QrCode';
 import { TvMusic, type TvMusicHandle } from '../components/TvMusic';
 import { readCode, saveCode, TvSearch } from '../components/TvSearch';
@@ -450,6 +450,8 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
   const clientUrl = `${window.location.origin}${clientPath}`;
   const clientShort = `${window.location.host}${clientPath === '/' ? '' : clientPath}`;
   const time = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+  // "terça, 22 de dez." (fica mais limpo sem o ano)
+  const dateText = now.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'America/Sao_Paulo' }).replace(/\.$/, '');
   const showQueue = data.state === 'open' || (data.state === 'paused' && q?.current_number != null);
   const takingOnline = data.state === 'open' && !data.online?.closed_reason;
   const callName = calling !== null && q?.current_number === calling.n ? (q?.current_name ?? null) : null;
@@ -480,7 +482,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
           <img src={data.shop.logo_url ?? '/logo.svg'} alt="" className="size-[calc(var(--u)*6.5)] shrink-0 rounded-full" />
           <h1 className="truncate font-display text-[length:calc(var(--u)*3.4)] text-cream">{data.shop.name}</h1>
         </div>
-        <div className="flex shrink-0 items-center gap-[1vw]">
+        <div className="relative flex shrink-0 items-center gap-[1vw]">
           {remoteMsg ? <span role="alert" className="max-w-[30vw] truncate text-[length:calc(var(--u)*2.2)] font-semibold text-gold-300">{remoteMsg}</span> : null}
           {!live ? <span className="text-[length:calc(var(--u)*2.2)] text-cream/50">reconectando…</span> : null}
           <div className={`tv-header-ctl flex items-center gap-[1vw] ${ctlShow ? "" : "is-hidden"}`} data-testid="tv-header-ctl">
@@ -539,13 +541,28 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
           ) : null}
           </div>
           {soundOn && !ctlShow ? <span className="text-[length:calc(var(--u)*1.9)] text-cream/35" data-testid="tv-ctl-hint">OK mostra os botões</span> : null}
-          {weather ? (
-            <span className="flex flex-col items-end leading-tight" data-testid="tv-weather">
-              <span className="font-display text-[length:calc(var(--u)*3.4)] tabular-nums text-cream">{weather.temp}°</span>
-              <span className="text-[length:calc(var(--u)*1.7)] text-cream/55">{weather.text ? `${weather.text} · ` : ''}{WEATHER_PLACE.name}</span>
+          {/* Tempo e relógio juntos, num bloco só */}
+          <div className="flex items-center gap-[1.4vw] rounded-[calc(var(--u)*2)] bg-white/[0.06] px-[1.4vw] py-[calc(var(--u)*1)]">
+            {weather ? (
+              <>
+                <span className="flex items-center gap-[0.7vw]" data-testid="tv-weather">
+                  <WeatherIcon kind={weather.kind ?? 'sun'} />
+                  <span className="flex flex-col leading-none">
+                    <span className="font-display text-[length:calc(var(--u)*4.4)] tabular-nums text-cream">{weather.temp}°</span>
+                    <span className="mt-[calc(var(--u)*0.5)] whitespace-nowrap text-[length:calc(var(--u)*1.7)] text-cream/60">
+                      {weather.text || WEATHER_PLACE.name}
+                      {weather.max != null && weather.min != null && weather.max !== weather.min ? ` · ${weather.min}° a ${weather.max}°` : ''}
+                    </span>
+                  </span>
+                </span>
+                <span aria-hidden="true" className="h-[calc(var(--u)*5.5)] w-px bg-white/15" />
+              </>
+            ) : null}
+            <span className="flex flex-col items-end leading-none">
+              <span className="font-display text-[length:calc(var(--u)*4.4)] tabular-nums text-cream" data-testid="tv-clock">{time}</span>
+              <span className="mt-[calc(var(--u)*0.5)] whitespace-nowrap text-[length:calc(var(--u)*1.7)] text-cream/60" data-testid="tv-date">{dateText}</span>
             </span>
-          ) : null}
-          <span className="font-display text-[length:calc(var(--u)*4.6)] tabular-nums text-cream" data-testid="tv-clock">{time}</span>
+          </div>
         </div>
       </header>
 
@@ -1030,4 +1047,32 @@ function speak(text: string) {
   } catch {
     /* sem voz: fica só o som e o visual */
   }
+}
+
+/** Ícone simples do tempo (sol, lua, nuvem, chuva, trovoada, neblina). */
+function WeatherIcon({ kind }: { kind: WeatherKind }) {
+  const sun = (
+    <g>
+      <circle cx="12" cy="12" r="4.2" fill="#f5b83d" />
+      {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
+        <line key={a} x1="12" y1="3" x2="12" y2="5.2" stroke="#f5b83d" strokeWidth="1.6" strokeLinecap="round" transform={`rotate(${a} 12 12)`} />
+      ))}
+    </g>
+  );
+  const cloud = (fill: string, dx = 0, dy = 0) => (
+    <path transform={`translate(${dx} ${dy})`} d="M7 19h10a4 4 0 0 0 .4-8 5.5 5.5 0 0 0-10.6 1.4A3.3 3.3 0 0 0 7 19z" fill={fill} />
+  );
+  let body;
+  if (kind === 'sun') body = sun;
+  else if (kind === 'moon') body = <path d="M15.5 3.5a8.5 8.5 0 1 0 5 15 7 7 0 0 1-5-15z" fill="#e8e3d6" />;
+  else if (kind === 'partly') body = (<g><g transform="translate(-3 -3) scale(0.85)">{sun}</g>{cloud('#e8edf5', 1, 1)}</g>);
+  else if (kind === 'cloud') body = cloud('#cfd6e3');
+  else if (kind === 'fog') body = (<g stroke="#cfd6e3" strokeWidth="1.8" strokeLinecap="round"><line x1="4" y1="9" x2="20" y2="9" /><line x1="6" y1="13" x2="18" y2="13" /><line x1="4" y1="17" x2="20" y2="17" /></g>);
+  else if (kind === 'storm') body = (<g>{cloud('#aab4c6', 0, -3)}<path d="M12 15l-2.5 4h2.5l-1.5 4 4.5-5.5h-2.5l1.5-2.5z" fill="#f5b83d" /></g>);
+  else body = (<g>{cloud('#cfd6e3', 0, -3)}<g stroke="#6fb3ff" strokeWidth="1.6" strokeLinecap="round"><line x1="9" y1="18.5" x2="8" y2="21" /><line x1="13" y1="18.5" x2="12" y2="21" /><line x1="17" y1="18.5" x2="16" y2="21" /></g></g>);
+  return (
+    <svg viewBox="0 0 24 24" className="size-[calc(var(--u)*5.6)] shrink-0" aria-hidden="true" data-testid="tv-weather-icon">
+      {body}
+    </svg>
+  );
 }

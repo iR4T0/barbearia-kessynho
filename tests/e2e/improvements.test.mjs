@@ -105,7 +105,7 @@ try {
   TV = await newPage(tv);
   // Tempo agora (api.met.no) simulado
   await TV.context().route('https://api.met.no/**', (r) =>
-    r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ properties: { timeseries: [{ data: { instant: { details: { air_temperature: 30.6 } }, next_1_hours: { summary: { symbol_code: 'partlycloudy_day' } } } }] } }) }),
+    r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ properties: { timeseries: [{ data: { instant: { details: { air_temperature: 30.6 } }, next_1_hours: { summary: { symbol_code: 'partlycloudy_day' } }, next_6_hours: { details: { air_temperature_max: 33.4, air_temperature_min: 24.2 } } } }] } }) }),
   );
   // Registra o que a TV fala e os toques do "dim-dom" (o navegador de teste não tem alto-falante).
   await TV.addInitScript(() => {
@@ -446,7 +446,7 @@ try {
     await TV.reload();
     await TV.getByTestId('tv-current').waitFor();
     await TV.keyboard.press('Enter');
-    await ytWait(TV, () => window.__ytCalls.includes('playlist:RDradio000002') || (window.__ytCalls.includes('cueplaylist:RDradio000002') && window.__ytCalls.includes('play')), RT);
+    await ytWait(TV, () => window.__ytCalls.includes('playlistarr:radio000002') || (window.__ytCalls.includes('cueplaylistarr:radio000002') && window.__ytCalls.includes('play')), RT);
     eq(await TV.evaluate(() => window.__ytPlayer.vid), 'radio000002', 'continuou da música que estava tocando');
     await admin.getByTestId('music-results').getByRole('button', { name: 'Depois desta' }).nth(1).click();
     await admin.getByTestId('music-radio').waitFor({ state: 'detached' });
@@ -721,8 +721,12 @@ try {
     await TV.getByTestId('tv-call').waitFor({ state: 'detached', timeout: 12000 }).catch(() => undefined);
     await TV.getByTestId('tv-ticker').waitFor(RT);
     await TV.getByTestId('tv-weather').getByText('31°').waitFor(RT);
+    await TV.getByTestId('tv-weather').getByText('Parcialmente nublado · 24° a 33°').waitFor(RT);
+    await TV.getByTestId('tv-weather-icon').waitFor();
+    if (!/^[a-zç-]+-feira, \d{1,2} de [a-z]{3}|^(sábado|domingo), \d{1,2} de [a-z]{3}/.test((await TV.getByTestId('tv-date').innerText()).trim())) throw new Error('data no topo da TV');
     await TV.waitForTimeout(10500);
     eq(await TV.getByTestId('tv-header-ctl').evaluate((el) => getComputedStyle(el).opacity), '0', 'botões do topo somem');
+    eq(await TV.locator('header h1').evaluate((el) => el.scrollWidth <= el.clientWidth + 1), true, 'nome da barbearia inteiro no topo');
     await shot(TV, '66-tv-limpa-com-letreiro');
     await TV.keyboard.press('ArrowRight');
     await TV.waitForTimeout(450);

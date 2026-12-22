@@ -25,6 +25,8 @@ interface SavedPos {
   index: number;
   t: number;
   at: number;
+  /** Lista exata que o YouTube estava tocando (no rádio, o Mix muda a cada vez que abre). */
+  list?: string[];
 }
 function readPos(seed: string): SavedPos | null {
   try {
@@ -183,6 +185,8 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
   };
 
   /** Página recarregou: continua da música (e do ponto) em que estava, em vez de voltar à primeira. */
+  /** Depois de recarregar: confere, quando começar a tocar, se voltou no segundo certo. */
+  const restoring = useRef<{ vid: string; t: number } | null>(null);
   const restore = () => {
     const p = player.current;
     const pos = readPos(live.current.seed);
@@ -192,11 +196,17 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
     const cur = live.current.current;
     if (live.current.controlled && cur) {
       if (pos.vid === cur.id) {
+        restoring.current = { vid: pos.vid, t };
         if (t > 3) safe(() => p.seekTo?.(t, true));
       } else if (live.current.radio && radioOff.current !== cur.id) {
-        // Rádio: segue o Mix a partir da música que estava tocando.
-        const opts = { list: radioList(pos.vid), listType: 'playlist' as const, index: 0, startSeconds: t };
-        safe(() => (play ? p.loadPlaylist(opts) : p.cuePlaylist(opts)));
+        // Rádio: volta para a mesma lista do Mix, na mesma música e no mesmo segundo.
+        restoring.current = { vid: pos.vid, t };
+        const list = pos.list && pos.list[pos.index] === pos.vid ? pos.list : null;
+        if (list) safe(() => (play ? p.loadPlaylist(list, pos.index, t) : p.cuePlaylist(list, pos.index, t)));
+        else {
+          const opts = { list: radioList(pos.vid), listType: 'playlist' as const, index: 0, startSeconds: t };
+          safe(() => (play ? p.loadPlaylist(opts) : p.cuePlaylist(opts)));
+        }
         return true;
       } else {
         return false;
@@ -228,6 +238,7 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
         index: safeGet(() => p.getPlaylistIndex()) ?? 0,
         t: safeGet(() => p.getCurrentTime?.()) ?? 0,
         at: Date.now(),
+        list: (safeGet(() => p.getPlaylist()) ?? undefined)?.slice(0, 200),
       });
     };
     const id = window.setInterval(() => save(false), 3000);
@@ -310,6 +321,15 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
               if (e.data === PLAYING) {
                 readTitle();
                 hideCaptions();
+                const r = restoring.current;
+                if (r) {
+                  restoring.current = null;
+                  const q = player.current;
+                  const vid = safeGet(() => q?.getVideoData?.()?.video_id);
+                  const now = safeGet(() => q?.getCurrentTime?.()) ?? 0;
+                  // Alguns aparelhos ignoram o "começar no segundo X": pula para lá.
+                  if (q && vid === r.vid && r.t > 5 && Math.abs(now - r.t) > 8) safe(() => q.seekTo?.(r.t, true));
+                }
               }
               const stop = radioStopIdx.current;
               if (stop !== null && !live.current.radio && live.current.controlled && live.current.music) {

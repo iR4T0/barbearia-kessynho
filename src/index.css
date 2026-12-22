@@ -154,7 +154,7 @@ html.tv-hide-cursor iframe, .tv-screen iframe { pointer-events: none; }
 
 /* TV: botões do topo somem quando o controle fica parado */
 .tv-header-ctl { transition: opacity .35s ease; }
-.tv-header-ctl.is-hidden { opacity: 0; }
+.tv-header-ctl.is-hidden { opacity: 0; position: absolute; right: 0; pointer-events: none; }
 /* Letreiro da TV */
 @keyframes tv-ticker-in { from { opacity: 0; transform: translateY(1.2vh); } to { opacity: 1; transform: none; } }
 .tv-ticker-in { animation: tv-ticker-in .5s ease both; }

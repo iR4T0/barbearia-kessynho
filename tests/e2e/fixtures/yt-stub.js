@@ -44,8 +44,18 @@
     this.index = 0;
     this.vid = id;
   };
-  Player.prototype.loadPlaylist = function (o) { this.setList(o.list); this.state = 1; window.__ytCalls.push('playlist:' + o.list); };
-  Player.prototype.cuePlaylist = function (o) { this.setList(o.list); this.state = 5; window.__ytCalls.push('cueplaylist:' + o.list); };
+  // Também aceita a lista exata de vídeos: loadPlaylist(['id1','id2'], índice, segundo).
+  Player.prototype.useArray = function (ids, index) { this.list = ids.slice(); this.index = index || 0; this.vid = ids[this.index]; };
+  Player.prototype.loadPlaylist = function (o, i) {
+    if (Array.isArray(o)) { this.useArray(o, i); this.state = 1; window.__ytCalls.push('playlistarr:' + this.vid); return; }
+    this.setList(o.list); this.state = 1; window.__ytCalls.push('playlist:' + o.list);
+  };
+  Player.prototype.cuePlaylist = function (o, i) {
+    if (Array.isArray(o)) { this.useArray(o, i); this.state = 5; window.__ytCalls.push('cueplaylistarr:' + this.vid); return; }
+    this.setList(o.list); this.state = 5; window.__ytCalls.push('cueplaylist:' + o.list);
+  };
+  Player.prototype.getCurrentTime = function () { return 42; };
+  Player.prototype.seekTo = function (t) { window.__ytCalls.push('seek:' + t); };
   Player.prototype.getPlaylist = function () { return this.list; };
   Player.prototype.getPlaylistIndex = function () { return this.index; };
   Player.prototype.nextVideo = function () {
