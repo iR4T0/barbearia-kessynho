@@ -79,8 +79,8 @@ test('parseHours entende o horário escrito nos Ajustes', () => {
   assert.equal(fmtDay(w[0]), '8h às 12h');
   assert.equal(parseHours('Atendo quando der'), null);
   assert.equal(fmtDay(parseHours('Segunda a sexta 9:30 - 18h')![5]), '9h30 às 18h');
-  assert.equal(openNow(w, { day: 1, min: 600 }).text, 'Aberto agora, até as 19h');
-  assert.equal(openNow(w, { day: 2, min: 1200 }).text, 'Fechado agora, abre quinta às 8h');
+  assert.equal(openNow(w, { day: 1, min: 600 }).text, 'Barbearia aberta, até as 19h');
+  assert.equal(openNow(w, { day: 2, min: 1200 }).text, 'Barbearia fechada, abre quinta às 8h');
   assert.equal(nextQueueDay([6], 1), 'sábado');
   assert.equal(nextQueueDay([6], 5), 'amanhã');
 });

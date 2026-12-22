@@ -14,6 +14,35 @@ export interface TvMusicHandle {
 const ENDED = 0;
 const PLAYING = 1;
 
+/** Onde a música parou, para continuar dali quando a página recarrega. */
+const POS_KEY = 'tv-music-pos';
+const POS_MAX_AGE = 6 * 60 * 60 * 1000;
+interface SavedPos {
+  /** O que o barbeiro pôs para tocar (muda quando ele escolhe outra). */
+  seed: string;
+  /** Vídeo que estava tocando de verdade (no rádio, o YouTube escolhe). */
+  vid: string;
+  index: number;
+  t: number;
+  at: number;
+}
+function readPos(seed: string): SavedPos | null {
+  try {
+    const v = JSON.parse(window.localStorage.getItem(POS_KEY) ?? 'null') as SavedPos | null;
+    if (!v || v.seed !== seed || !v.vid || Date.now() - v.at > POS_MAX_AGE) return null;
+    return v;
+  } catch {
+    return null;
+  }
+}
+function writePos(v: SavedPos) {
+  try {
+    window.localStorage.setItem(POS_KEY, JSON.stringify(v));
+  } catch {
+    /* sem armazenamento */
+  }
+}
+
 interface Props {
   /** Link fixo dos Ajustes (playlist ou vídeo), usado quando a fila do painel está vazia. */
   url?: string | null;
@@ -62,8 +91,9 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
   const mode = controlled ? 'fila' : legacy ? `link|${legacy.videoId ?? ''}|${legacy.listId ?? ''}` : '';
 
   // Valores atuais para os callbacks do player (que são criados uma vez só).
-  const live = useRef({ music, onEnded, controlled, current, radio });
-  live.current = { music, onEnded, controlled, current, radio };
+  const seed = controlled ? (current ? `fila|${current.id}|${current.key}` : '') : mode;
+  const live = useRef({ music, onEnded, controlled, current, radio, seed });
+  live.current = { music, onEnded, controlled, current, radio, seed };
 
   /** Sem legenda na TV: o YouTube às vezes liga sozinho (preferência do aparelho ou do vídeo). */
   const hideCaptions = () => {
@@ -152,6 +182,55 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
     return ducked.current ? Math.max(3, Math.round(v * 0.12)) : v;
   };
 
+  /** Página recarregou: continua da música (e do ponto) em que estava, em vez de voltar à primeira. */
+  const restore = () => {
+    const p = player.current;
+    const pos = readPos(live.current.seed);
+    if (!p || !pos) return false;
+    const play = shouldPlay();
+    const t = Math.max(0, Math.floor(pos.t));
+    const cur = live.current.current;
+    if (live.current.controlled && cur) {
+      if (pos.vid === cur.id) {
+        if (t > 3) safe(() => p.seekTo?.(t, true));
+      } else if (live.current.radio && radioOff.current !== cur.id) {
+        // Rádio: segue o Mix a partir da música que estava tocando.
+        const opts = { list: radioList(pos.vid), listType: 'playlist' as const, index: 0, startSeconds: t };
+        safe(() => (play ? p.loadPlaylist(opts) : p.cuePlaylist(opts)));
+        return true;
+      } else {
+        return false;
+      }
+    } else if (legacy?.listId) {
+      const opts = { list: legacy.listId, listType: 'playlist' as const, index: Math.max(0, pos.index), startSeconds: t };
+      safe(() => (play ? p.loadPlaylist(opts) : p.cuePlaylist(opts)));
+      return true;
+    } else if (legacy?.videoId && pos.vid === legacy.videoId && t > 3) {
+      safe(() => p.seekTo?.(t, true));
+    }
+    if (play) safe(() => p.playVideo());
+    return true;
+  };
+
+  // Guarda a posição a cada poucos segundos enquanto toca.
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const p = player.current;
+      if (!p || !ready.current || !live.current.seed) return;
+      if (safeGet(() => p.getPlayerState()) !== PLAYING) return;
+      const vid = safeGet(() => p.getVideoData?.()?.video_id);
+      if (!vid) return;
+      writePos({
+        seed: live.current.seed,
+        vid,
+        index: safeGet(() => p.getPlaylistIndex()) ?? 0,
+        t: safeGet(() => p.getCurrentTime?.()) ?? 0,
+        at: Date.now(),
+      });
+    }, 4000);
+    return () => window.clearInterval(id);
+  }, []);
+
   useImperativeHandle(ref, () => ({
     // Chamada: abaixa a música (não para), e depois volta ao volume de antes.
     duck() {
@@ -214,6 +293,7 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
               ready.current = true;
               const m = live.current.music;
               if (live.current.controlled && m) safe(() => player.current?.setVolume(volNow()));
+              if (restore()) return;
               if (shouldPlay()) safe(() => player.current?.playVideo());
             },
             onStateChange: (e: { data: number }) => {

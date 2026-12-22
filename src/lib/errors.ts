@@ -38,7 +38,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   QUEUE_PAUSED: 'A fila está pausada no momento.',
   QUEUE_FULL: 'A fila atingiu o limite de senhas aguardando. Fale com o barbeiro.',
   TOO_MANY_REQUESTS: 'Muita gente pegando senha agora. Espere uns segundos e tente de novo.',
-  PHONE_ALREADY_HAS_TICKET: 'Já existe uma senha ativa para este telefone. Se for a sua, abra o link de acompanhamento que você recebeu ou fale com o barbeiro.',
+  PHONE_ALREADY_HAS_TICKET: 'Essa pessoa já tem senha com este telefone (cada telefone pega até 4 senhas). As senhas deste celular aparecem no começo da página.',
   NOT_AUTHORIZED: 'Você não tem permissão para fazer isso.',
   ACTIVE_TICKET_IN_PROGRESS: 'Já existe um atendimento em andamento. Finalize ou cancele antes de continuar.',
   NO_WAITING_TICKETS: 'Não há ninguém aguardando na fila.',

@@ -37,8 +37,10 @@ export interface YtPlayer {
   setVolume(v: number): void;
   loadVideoById(id: string): void;
   cueVideoById(id: string): void;
-  loadPlaylist(opts: { list: string; listType: 'playlist'; index?: number }): void;
-  cuePlaylist(opts: { list: string; listType: 'playlist'; index?: number }): void;
+  loadPlaylist(opts: { list: string; listType: 'playlist'; index?: number; startSeconds?: number }): void;
+  cuePlaylist(opts: { list: string; listType: 'playlist'; index?: number; startSeconds?: number }): void;
+  seekTo?(seconds: number, allowSeekAhead: boolean): void;
+  getCurrentTime?(): number;
   nextVideo(): void;
   previousVideo(): void;
   getPlaylist(): string[] | null;

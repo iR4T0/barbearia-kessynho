@@ -12,7 +12,7 @@ import { DAY_NAMES, fmtDay, fmtTime, nextQueueDay, nowIn, openNow, parseHours, W
 import { etaClock, formatPrice, formatTicketNumber, formatWait, pluralize, weekdaysText } from '../lib/format';
 import { isActiveStatus, STATUS_LABEL } from '../lib/queueLogic';
 import { Link, navigate } from '../lib/router';
-import { clearTicketToken, loadTicketToken } from '../lib/storage';
+import { loadTicketTokens, removeTicketToken } from '../lib/storage';
 import type { NotFound, PublicQueue, QueueState, TicketView } from '../lib/types';
 
 const STATE_LABEL: Record<QueueState, { label: string; dot: string }> = {
@@ -41,7 +41,7 @@ function stateHelp(data: PublicQueue): string {
 export function HomePage({ slug }: { slug: string }) {
   const [shopId, setShopId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
-  const [myTicket, setMyTicket] = useState<TicketView | null>(null);
+  const [myTickets, setMyTickets] = useState<TicketView[]>([]);
 
   const { data, error, loading, live, refresh } = useLiveData<PublicQueue | NotFound>({
     fetcher: async () => {
@@ -56,23 +56,24 @@ export function HomePage({ slug }: { slug: string }) {
   // Senha guardada neste aparelho (para reabrir o acompanhamento com um toque)
   const queueVersion = data && data.found ? `${data.queue?.current_number}-${data.queue?.waiting_count}-${data.state}` : '';
   useEffect(() => {
-    const token = loadTicketToken(slug);
-    if (!token) {
-      setMyTicket(null);
+    const tokens = loadTicketTokens(slug);
+    if (tokens.length === 0) {
+      setMyTickets([]);
       return;
     }
     let cancelled = false;
-    getTicketByToken(token)
-      .then((view) => {
+    Promise.all(tokens.map((t) => getTicketByToken(t).then((v) => [t, v] as const).catch(() => [t, null] as const)))
+      .then((pairs) => {
         if (cancelled) return;
-        // Senha que não existe mais ou já terminou (atendida, cancelada, outro dia):
-        // libera o aparelho para guardar a próxima.
-        if (!view.found || !isActiveStatus(view.ticket.status) || view.queue.state === 'ended') {
-          clearTicketToken(slug);
-          setMyTicket(null);
-        } else {
-          setMyTicket(view);
+        const active: TicketView[] = [];
+        for (const [t, view] of pairs) {
+          if (!view) continue; // sem internet agora: tenta de novo depois
+          // Senha que não existe mais ou já terminou (atendida, cancelada, outro dia): sai da lista.
+          if (!view.found || !isActiveStatus(view.ticket.status) || view.queue.state === 'ended') removeTicketToken(slug, t);
+          else active.push(view);
         }
+        active.sort((x, y) => x.ticket.number - y.ticket.number);
+        setMyTickets(active);
       })
       .catch(() => undefined);
     return () => {
@@ -112,8 +113,8 @@ export function HomePage({ slug }: { slug: string }) {
   const online = data.online;
   const onlineClosed = data.state === 'open' && online?.closed_reason ? online.closed_reason : null;
   const canTake = data.state === 'open' && !onlineClosed;
-  const activeTicket: TicketView | null =
-    myTicket && isActiveStatus(myTicket.ticket.status) && myTicket.queue.state !== 'ended' ? myTicket : null;
+  const activeTickets = myTickets.filter((t) => isActiveStatus(t.ticket.status) && t.queue.state !== 'ended');
+  const activeTicket: TicketView | null = activeTickets[0] ?? null;
   const info = data.info;
 
   const waiting = queue?.waiting_count ?? 0;
@@ -194,27 +195,33 @@ export function HomePage({ slug }: { slug: string }) {
         <p className="mt-5 text-center text-[15px] leading-relaxed text-cream/70">{note}</p>
       ) : null}
 
-      {activeTicket ? (
-        <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl bg-graphite-700 p-4">
-          <div>
-            <p className="text-sm text-cream/75">Você já tem uma senha neste aparelho</p>
-            <p className="mt-0.5 flex items-baseline gap-2">
-              <span className="ticket-number text-3xl">{formatTicketNumber(activeTicket.ticket.number)}</span>
-              <span className="text-xs font-semibold text-gold-300">{STATUS_LABEL[activeTicket.ticket.status]}</span>
-            </p>
-          </div>
-          <Link
-            to={`/senha/${activeTicket.token}`}
-            className="inline-flex min-h-12 shrink-0 items-center whitespace-nowrap rounded-xl bg-gold-500 px-4 font-semibold text-white hover:bg-gold-600"
-          >
-            Ver minha senha
-          </Link>
+      {activeTickets.length > 0 ? (
+        <div className="mt-5 rounded-2xl bg-graphite-700 p-4" data-testid="my-tickets">
+          <p className="text-sm text-cream/75">{activeTickets.length > 1 ? 'Suas senhas neste celular' : 'Você já tem uma senha neste celular'}</p>
+          <ul className="mt-1 divide-y divide-white/10">
+            {activeTickets.map((t) => (
+              <li key={t.token} className="flex items-center justify-between gap-3 py-2">
+                <p className="flex min-w-0 items-baseline gap-2">
+                  <span className="ticket-number text-3xl">{formatTicketNumber(t.ticket.number)}</span>
+                  <span className="truncate text-sm text-cream/85">{t.ticket.name}</span>
+                  <span className="shrink-0 text-xs font-semibold text-gold-300">{STATUS_LABEL[t.ticket.status]}</span>
+                </p>
+                <Link
+                  to={`/senha/${t.token}`}
+                  aria-label={`Ver a senha ${formatTicketNumber(t.ticket.number)}`}
+                  className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-xl bg-gold-500 px-4 font-semibold text-white hover:bg-gold-600"
+                >
+                  Ver
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
       ) : null}
 
       <div className="mt-6 flex flex-col gap-3">
         <Button size="lg" full disabled={!canTake} onClick={() => setShowForm(true)}>
-          Pegar minha senha
+          {activeTicket ? 'Pegar senha para outra pessoa' : 'Pegar minha senha'}
         </Button>
         {data.state === 'closed_day' && !activeTicket ? null : (
         <Button
@@ -373,7 +380,7 @@ export function HomePage({ slug }: { slug: string }) {
         </Link>
       </footer>
 
-      <Modal open={showForm && canTake} title="Pegar minha senha" onClose={() => setShowForm(false)}>
+      <Modal open={showForm && canTake} title={activeTicket ? 'Senha para outra pessoa' : 'Pegar minha senha'} onClose={() => setShowForm(false)}>
         <TakeTicketForm slug={slug} hasActiveTicket={activeTicket !== null} onCancel={() => setShowForm(false)} services={data.services ?? []} bare />
       </Modal>
     </main>

@@ -37,6 +37,7 @@ No painel do projeto → **SQL Editor** → **New query**. Cole e execute, **nes
 19. `supabase/migrations/0019_tv_no_show.sql`: "Não veio" pelo controle da TV; "Chamar próximo" sem ninguém esperando só finaliza quem estava na cadeira
 20. `supabase/migrations/0020_admin_advance.sql`: painel com um botão só ("Chamar próximo" finaliza quem está na cadeira; "Não veio") e primeiro nome das próximas na TV
 21. `supabase/migrations/0021_google_review.sql`: link de avaliação do Google nos Ajustes, na senha depois do corte e na TV
+22. `supabase/migrations/0022_multiple_tickets.sql`: mesmo telefone pode pegar senha para outra pessoa (filho, amigo), até 4 ativas
 
 Cada um deve terminar com **Success. No rows returned**. Se algum der erro, **pare** e não execute os seguintes.
 

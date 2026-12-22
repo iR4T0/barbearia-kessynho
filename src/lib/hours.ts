@@ -86,22 +86,22 @@ export function nowIn(timeZone = 'America/Sao_Paulo', date = new Date()): { day:
   return { day, min: Number(get('hour')) * 60 + Number(get('minute')) };
 }
 
-/** "Aberto agora, até as 19h" / "Fechado agora, abre às 8h" / "Fechado hoje". */
+/** "Barbearia aberta, até as 19h" / "Barbearia fechada, abre às 8h" / "Fechado hoje". */
 export function openNow(week: DayHours[], now: { day: number; min: number }): { open: boolean; text: string } {
   const today = week[now.day];
   if (today && today !== 'closed') {
-    if (now.min >= today.open && now.min < today.close) return { open: true, text: `Aberto agora, até as ${fmtTime(today.close)}` };
-    if (now.min < today.open) return { open: false, text: `Fechado agora, abre às ${fmtTime(today.open)}` };
+    if (now.min >= today.open && now.min < today.close) return { open: true, text: `Barbearia aberta, até as ${fmtTime(today.close)}` };
+    if (now.min < today.open) return { open: false, text: `Barbearia fechada, abre às ${fmtTime(today.open)}` };
   }
   for (let i = 1; i <= 7; i++) {
     const d = (now.day + i) % 7;
     const h = week[d];
     if (h && h !== 'closed') {
       const when = i === 1 ? 'amanhã' : DAY_NAMES[d]!.toLowerCase();
-      return { open: false, text: `Fechado agora, abre ${when} às ${fmtTime(h.open)}` };
+      return { open: false, text: `Barbearia fechada, abre ${when} às ${fmtTime(h.open)}` };
     }
   }
-  return { open: false, text: 'Fechado agora' };
+  return { open: false, text: 'Barbearia fechada' };
 }
 
 /** Próximo dia com senha pelo celular: "amanhã", "sábado"... (null se não houver). */

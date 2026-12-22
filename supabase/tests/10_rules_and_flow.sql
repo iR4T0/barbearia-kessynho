@@ -75,8 +75,8 @@ select t.eq('mesma requisicao devolve o mesmo token', (:'r2'::jsonb)->>'token', 
 select t.eq('idempotencia nao cria senha extra', (public.get_public_queue('barbearia-a'))->'queue'->>'issued_count', '2');
 
 -- Duplicidade por telefone (várias formas de escrever o mesmo número)
-select t.raises('telefone duplicado (so digitos)', $$select public.issue_ticket_online('barbearia-a','Outra',  '71999991234', null)$$, 'PHONE_ALREADY_HAS_TICKET');
-select t.raises('telefone duplicado (+55)',        $$select public.issue_ticket_online('barbearia-a','Outra','+55 71 99999-1234', null)$$, 'PHONE_ALREADY_HAS_TICKET');
+select t.raises('telefone duplicado (so digitos)', $$select public.issue_ticket_online('barbearia-a','maria',  '71999991234', null)$$, 'PHONE_ALREADY_HAS_TICKET');
+select t.raises('telefone duplicado (+55)',        $$select public.issue_ticket_online('barbearia-a','Maria','+55 71 99999-1234', null)$$, 'PHONE_ALREADY_HAS_TICKET');
 
 -- Validações
 select t.raises('nome muito curto',  $$select public.issue_ticket_online('barbearia-a','A',null,null)$$, 'INVALID_NAME');

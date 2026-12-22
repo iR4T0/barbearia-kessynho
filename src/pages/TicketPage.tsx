@@ -20,8 +20,8 @@ import {
 } from "../lib/queueLogic";
 import { Link } from "../lib/router";
 import {
-  clearTicketToken,
   loadTicketToken,
+  removeTicketToken,
   saveTicketToken,
 } from "../lib/storage";
 import type { NotFound, TicketView } from "../lib/types";
@@ -205,8 +205,7 @@ export function TicketPage({ token }: { token: string }) {
     setWithdrawError(null);
     try {
       await withdrawTicket(token);
-      if (loadTicketToken(view.shop.slug) === token)
-        clearTicketToken(view.shop.slug);
+      removeTicketToken(view.shop.slug, token);
       setWithdrawOpen(false);
       toast.show(
         "Pronto, sua senha foi cancelada. Valeu por avisar!",

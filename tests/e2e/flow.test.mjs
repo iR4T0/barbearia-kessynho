@@ -169,11 +169,11 @@ try {
     await shot(B, '08-cliente-senha-002-alerta');
   });
 
-  await step('Duplo envio/telefone repetido: mesmo telefone não gera 2ª senha ativa', async () => {
+  await step('Duplo envio: a mesma pessoa (mesmo nome e telefone) não pega 2ª senha', async () => {
     const p = await newPage(mobile);
     await p.goto(`${BASE}/`);
     await p.getByRole('button', { name: 'Pegar minha senha' }).click();
-    await p.getByLabel('Seu nome').fill('Carlos Outra Aba');
+    await p.getByLabel('Seu nome').fill('Carlos Silva');
     await p.getByLabel('Telefone (opcional)').fill('71988880001');
     await p.getByRole('button', { name: 'Confirmar senha' }).click();
     await p.getByText(/já (tem|possui)|já existe|mesmo telefone/i).first().waitFor();
@@ -186,7 +186,7 @@ try {
     eq((await fresh.getByTestId('ticket-number').innerText()).trim(), '001', 'número pelo link');
     await fresh.context().close();
     await A.goto(`${BASE}/`);
-    await A.getByText('Você já tem uma senha neste aparelho').waitFor();
+    await A.getByText('Você já tem uma senha neste celular').waitFor();
   });
   await A.goto(`${BASE}/senha/${tokenA}`);
   await A.getByTestId('ticket-number').waitFor();

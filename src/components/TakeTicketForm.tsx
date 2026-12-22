@@ -52,12 +52,12 @@ export function TakeTicketForm({ slug, hasActiveTicket, onCancel, bare = false, 
       {bare ? null : <h2 className="font-display text-xl text-cream">Pegar minha senha</h2>}
 
       {hasActiveTicket ? (
-        <p className="rounded-lg border border-warn/40 bg-warn/10 p-3 text-sm text-cream/90">
-          Este celular já tem uma senha ativa. Só continue se for pegar senha para outra pessoa.
+        <p className="text-sm text-cream/75" data-testid="other-person-hint">
+          Para o filho, um amigo... Cada pessoa tem a sua senha e a sua vez. Você acompanha todas por este celular.
         </p>
       ) : null}
 
-      <Field label="Seu nome" htmlFor="ticket-name">
+      <Field label={hasActiveTicket ? 'Nome de quem vai cortar' : 'Seu nome'} htmlFor="ticket-name">
         <input
           id="ticket-name"
           className={inputClass}
@@ -66,7 +66,7 @@ export function TakeTicketForm({ slug, hasActiveTicket, onCancel, bare = false, 
           autoComplete="given-name"
           autoCapitalize="words"
           maxLength={60}
-          placeholder="Como o barbeiro te chama?"
+          placeholder={hasActiveTicket ? 'Ex.: Pedro (meu filho)' : 'Como o barbeiro te chama?'}
           required
         />
       </Field>

@@ -31,11 +31,13 @@ const CALL_MS = 7000;
 const CALL_SOUND_KEY = 'tv-call-sound';
 
 function readCallSound() {
+  // O botão de desligar o som saiu da TV: a chamada sempre fala.
   try {
-    return window.localStorage.getItem(CALL_SOUND_KEY) !== 'off';
+    window.localStorage.removeItem(CALL_SOUND_KEY);
   } catch {
-    return true;
+    /* sem armazenamento */
   }
+  return true;
 }
 
 interface WakeLockLike {
@@ -55,7 +57,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
   const [remoteBusy, setRemoteBusy] = useState(false);
   const [remoteMsg, setRemoteMsg] = useState<string | null>(null);
   // Som da chamada: liga/desliga na própria TV (fica guardado neste aparelho).
-  const [callSound, setCallSound] = useState(() => readCallSound());
+  const [callSound] = useState(() => readCallSound());
   const callSoundRef = useRef(callSound);
   callSoundRef.current = callSound;
   const audioRef = useRef<AudioContext | null>(null);
@@ -371,19 +373,6 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
     }
   }
 
-  function toggleCallSound() {
-    const on = !callSound;
-    setCallSound(on);
-    try {
-      window.localStorage.setItem(CALL_SOUND_KEY, on ? 'on' : 'off');
-    } catch {
-      /* sem armazenamento: vale só até recarregar */
-    }
-    if (on) {
-      playChime(audioRef.current);
-      unlockSpeech('Som da chamada ligado');
-    }
-  }
 
   /** Música acabou: pede a próxima. Se o banco recusar (tocou menos de 15 s), tenta de novo em seguida. */
   function musicEnded(version: number) {
@@ -536,19 +525,6 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
               Pesquisar música
             </button>
           ) : null}
-          {soundOn ? (
-            <button
-              type="button"
-              data-tv-btn
-              data-testid="tv-sound-toggle"
-              aria-pressed={callSound}
-              onClick={toggleCallSound}
-              className="flex items-center gap-[0.6vw] rounded-full bg-white/[0.06] px-[1vw] py-[calc(var(--u)*0.8)] text-[length:calc(var(--u)*2)] font-semibold text-cream/75 focus-visible:outline-[length:calc(var(--u)*0.4)] focus-visible:outline-offset-[calc(var(--u)*0.4)] focus-visible:outline-gold-500"
-            >
-              <span className={`size-[calc(var(--u)*1.2)] rounded-full ${callSound ? 'bg-ok' : 'bg-cream/30'}`} aria-hidden="true" />
-              {callSound ? 'Som ligado' : 'Som desligado'}
-            </button>
-          ) : null}
           </div>
           {soundOn && !ctlShow ? <span className="text-[length:calc(var(--u)*1.9)] text-cream/35" data-testid="tv-ctl-hint">OK mostra os botões</span> : null}
           {weather ? (
@@ -589,17 +565,8 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
                   <svg viewBox="0 0 24 24" className="size-1/2" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z" /></svg>
                 </button>
                 <span className="absolute bottom-[calc(var(--u)*3.6)] left-[2vw] text-[length:calc(var(--u)*2)] font-semibold text-white/80" data-testid="tv-keys-hint">
-                  Números do controle: 4 volta · 5 pausa · 6 pula · 7 e 9 volume
+                  Números do controle: 4 volta · 5 pausa · 6 pula
                 </span>
-                <div className="absolute bottom-[calc(var(--u)*2.5)] right-[2vw] flex items-center gap-[0.8vw]">
-                  <button type="button" data-tv-btn data-testid="tv-vol-down" aria-label="Diminuir volume" aria-disabled={remoteBusy} onClick={() => void remoteCall('volume', { value: Math.max(0, musicState.volume - 10) })} className={`${musicBtn} size-[calc(var(--u)*7)] text-[length:calc(var(--u)*4)] font-bold`}>
-                    −
-                  </button>
-                  <span className="min-w-[calc(var(--u)*7)] text-center text-[length:calc(var(--u)*2.4)] font-semibold tabular-nums text-white" data-testid="tv-vol">{musicState.volume}%</span>
-                  <button type="button" data-tv-btn data-testid="tv-vol-up" aria-label="Aumentar volume" aria-disabled={remoteBusy} onClick={() => void remoteCall('volume', { value: Math.min(100, musicState.volume + 10) })} className={`${musicBtn} size-[calc(var(--u)*7)] text-[length:calc(var(--u)*4)] font-bold`}>
-                    +
-                  </button>
-                </div>
               </div>
             ) : null
               }

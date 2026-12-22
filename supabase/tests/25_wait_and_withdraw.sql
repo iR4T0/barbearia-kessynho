@@ -400,4 +400,17 @@ select t.eq('salvar sem o campo mantem o link', (:'gs2'::jsonb)->>'google_review
 :as_anon
 select t.eq('pagina publica mostra o link', public.get_public_queue('barbearia-a')->'info'->>'google_review', 'https://g.page/r/abc123/review');
 
+:as_a
+select t.ok('aceita link share.google', (public.admin_save_settings(:'shop_a', public.admin_get_settings(:'shop_a') || '{"google_review_url":"https://share.google/abc"}'::jsonb))->>'google_review_url' = 'https://share.google/abc');
+
+\echo '--- Varias senhas no mesmo celular: filho, amigo (0022) ---'
+:as_anon
+select public.issue_ticket_online('barbearia-a', 'Pai Teste', '(27) 98888-1111', null) as m1 \gset
+select public.issue_ticket_online('barbearia-a', 'Filho Teste', '(27) 98888-1111', null) as m2 \gset
+select t.ok('mesmo telefone pega senha para o filho', (:'m2'::jsonb)->'ticket'->>'number' is not null and (:'m2'::jsonb)->>'token' <> (:'m1'::jsonb)->>'token');
+select t.raises('mesma pessoa duas vezes continua barrada', $$select public.issue_ticket_online('barbearia-a','pai teste','27988881111',null)$$, 'PHONE_ALREADY_HAS_TICKET');
+select public.issue_ticket_online('barbearia-a', 'Amigo Teste', '(27) 98888-1111', null) as m3 \gset
+select public.issue_ticket_online('barbearia-a', 'Primo Teste', '(27) 98888-1111', null) as m4 \gset
+select t.raises('no maximo 4 senhas por telefone', $$select public.issue_ticket_online('barbearia-a','Tio Teste','27988881111',null)$$, 'PHONE_ALREADY_HAS_TICKET');
+
 \echo 'MELHORIAS: TODOS OS TESTES PASSARAM'

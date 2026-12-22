@@ -132,14 +132,7 @@ try {
     // Controle remoto: qualquer tecla (OK) libera som e tela cheia
     await TV.keyboard.press('Enter');
     await okBtn.waitFor({ state: 'detached' });
-    // Som da chamada: liga/desliga na própria TV e fica guardado
-    const som = TV.getByTestId('tv-sound-toggle');
-    eq(await som.getAttribute('aria-pressed'), 'true', 'som da chamada começa ligado');
-    await som.click();
-    eq(await som.getAttribute('aria-pressed'), 'false', 'desliga o som da chamada');
-    eq(await TV.evaluate(() => localStorage.getItem('tv-call-sound')), 'off', 'guarda a escolha');
-    await som.click();
-    eq(await som.getAttribute('aria-pressed'), 'true', 'liga de novo');
+    eq(await TV.getByTestId('tv-sound-toggle').count(), 0, 'sem botão de desligar som na TV');
     await shot(TV, '50-tv-vazia');
   });
 
@@ -249,7 +242,7 @@ try {
   await step('Celular de A fica livre para pegar outra senha depois de desistir', async () => {
     await A.goto(`${BASE}/`);
     await A.getByText('Fila aberta').first().waitFor();
-    if ((await text(A)).includes('Você já tem uma senha neste aparelho')) throw new Error('senha cancelada continua presa no aparelho');
+    if ((await text(A)).includes('Você já tem uma senha neste celular')) throw new Error('senha cancelada continua presa no aparelho');
   });
 
   await step('CHAMAR PRÓXIMO: TV mostra 002 em destaque, sem recarregar', async () => {
@@ -428,6 +421,14 @@ try {
     await admin.getByTestId('music-radio').waitFor();
     await TV.getByTestId('tv-music-title').getByText('Samba de Teste & Amigos').waitFor({ timeout: 15000 });
     await ytWait(TV, () => window.__ytCalls?.includes('new:aaaaaaaaaa1|RDaaaaaaaaaa1') && window.__ytCalls.includes('play'), RT);
+    // Recarregar a página continua do Mix onde estava (não volta para a primeira pesquisada)
+    await TV.evaluate(() => { window.__ytAuto(); window.__ytAuto(); });
+    await TV.waitForFunction(() => (localStorage.getItem('tv-music-pos') ?? '').includes('radio000002'), null, RT);
+    await TV.reload();
+    await TV.getByTestId('tv-current').waitFor();
+    await TV.keyboard.press('Enter');
+    await ytWait(TV, () => window.__ytCalls.some((c) => c.endsWith('playlist:RDradio000002')) && window.__ytCalls.includes('play'), RT);
+    eq(await TV.evaluate(() => window.__ytPlayer.vid), 'radio000002', 'continuou da música que estava tocando');
     await admin.getByTestId('music-results').getByRole('button', { name: 'Depois desta' }).nth(1).click();
     await admin.getByTestId('music-radio').waitFor({ state: 'detached' });
     // Pôr outra na fila não reinicia a que está tocando
@@ -512,7 +513,7 @@ try {
           const out = [];
           const de = document.documentElement;
           if (de.scrollHeight > vh + 1 || de.scrollWidth > vw + 1) out.push(`rolagem ${de.scrollWidth}x${de.scrollHeight}`);
-          for (const id of ['tv-qr', 'tv-music', 'tv-current', 'tv-clock', 'tv-sound-toggle', 'tv-next', 'tv-notice']) {
+          for (const id of ['tv-qr', 'tv-music', 'tv-current', 'tv-clock', 'tv-next', 'tv-notice']) {
             const el = document.querySelector(`[data-testid="${id}"]`);
             if (!el) { if (['tv-qr', 'tv-music', 'tv-current', 'tv-clock'].includes(id)) out.push(`${id} sumiu`); continue; }
             const b = el.getBoundingClientRect();
@@ -658,11 +659,7 @@ try {
     await TV.getByTestId('tv-music-skip').focus();
     await TV.keyboard.press('Enter');
     await ytWait(TV, () => window.__ytCalls.some((c) => c === 'nextVideo' || c.startsWith('load') || c.startsWith('playlist') || c.startsWith('cue')), RT);
-    // Volume no vídeo
-    const vol0 = Number((await TV.getByTestId('tv-vol').innerText()).replace(/\D/g, ''));
-    await TV.getByTestId('tv-vol-down').focus();
-    await TV.keyboard.press('Enter');
-    await TV.getByTestId('tv-vol').getByText(`${vol0 - 10}%`).waitFor({ timeout: 15000 });
+    eq(await TV.getByTestId('tv-vol-down').count(), 0, 'sem botão de volume no vídeo');
     // Tecla de mídia do controle (play/pause) pausa a música
     await TV.locator('body').focus().catch(() => undefined);
     await TV.keyboard.press('MediaPlayPause');
@@ -813,6 +810,22 @@ try {
     const n = (await p.getByTestId('ticket-number').innerText()).trim();
     await tabTo(admin, 'Fila');
     await admin.getByTestId(`ticket-service-${Number(n)}`).getByText('Corte + barba').waitFor(RT);
+    // Pegar senha para outra pessoa (filho, amigo) no mesmo celular
+    await p.goto(`${BASE}/`);
+    await p.getByRole('button', { name: 'Pegar senha para outra pessoa' }).click();
+    await p.getByTestId('other-person-hint').waitFor();
+    await p.getByLabel('Nome de quem vai cortar').fill('Filho do Cliente');
+    await p.getByRole('button', { name: 'Confirmar senha' }).click();
+    await p.waitForURL(/\/senha\/[0-9a-f]{64}$/);
+    const n2 = (await p.getByTestId('ticket-number').innerText()).trim();
+    if (n2 === n) throw new Error('não gerou outra senha');
+    await p.goto(`${BASE}/`);
+    const mine = p.getByTestId('my-tickets');
+    await mine.getByText('Suas senhas neste celular').waitFor();
+    await mine.getByText('Filho do Cliente').waitFor();
+    await mine.getByText('Cliente Corte').waitFor();
+    eq(await mine.getByRole('link', { name: /Ver a senha/ }).count(), 2, 'as duas senhas no celular');
+    await shot(p, '68-cliente-duas-senhas');
     await p.context().close();
   });
 } catch {

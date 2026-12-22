@@ -29,15 +29,37 @@ function safeRemove(store: Storage | undefined, key: string): void {
 const local = (): Storage | undefined => (typeof window === 'undefined' ? undefined : window.localStorage);
 const session = (): Storage | undefined => (typeof window === 'undefined' ? undefined : window.sessionStorage);
 
+const TICKETS_KEY = (slug: string) => `barbearia:tickets:${slug}`;
+const isToken = (t: unknown): t is string => typeof t === 'string' && /^[0-9a-f]{64}$/.test(t);
+/** Até 6 senhas guardadas por aparelho (a pessoa pode pegar para o filho, um amigo...). */
+const MAX_TICKETS = 6;
+
+/** Senhas guardadas neste aparelho, a mais nova primeiro. */
+export function loadTicketTokens(slug: string): string[] {
+  let list: string[] = [];
+  try {
+    const v = JSON.parse(safeGet(local(), TICKETS_KEY(slug)) ?? '[]');
+    if (Array.isArray(v)) list = v.filter(isToken);
+  } catch {
+    list = [];
+  }
+  // Versão antiga guardava uma senha só.
+  const old = safeGet(local(), TICKET_KEY(slug));
+  if (isToken(old) && !list.includes(old)) list.push(old);
+  return list.slice(0, MAX_TICKETS);
+}
+function storeTokens(slug: string, list: string[]): void {
+  safeSet(local(), TICKETS_KEY(slug), JSON.stringify(list.slice(0, MAX_TICKETS)));
+  safeRemove(local(), TICKET_KEY(slug));
+}
 export function saveTicketToken(slug: string, token: string): void {
-  safeSet(local(), TICKET_KEY(slug), token);
+  storeTokens(slug, [token, ...loadTicketTokens(slug).filter((t) => t !== token)]);
 }
 export function loadTicketToken(slug: string): string | null {
-  const t = safeGet(local(), TICKET_KEY(slug));
-  return t && /^[0-9a-f]{64}$/.test(t) ? t : null;
+  return loadTicketTokens(slug)[0] ?? null;
 }
-export function clearTicketToken(slug: string): void {
-  safeRemove(local(), TICKET_KEY(slug));
+export function removeTicketToken(slug: string, token: string): void {
+  storeTokens(slug, loadTicketTokens(slug).filter((t) => t !== token));
 }
 
 export function newUuid(): string {
