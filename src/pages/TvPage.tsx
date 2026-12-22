@@ -4,7 +4,8 @@ import { useLiveData } from '../hooks/useLiveData';
 import { getPublicQueue, tvMusicAdvance, tvRemote } from '../lib/api';
 import { friendlyMessage } from '../lib/errors';
 import { shouldAnnounce, speechText } from '../lib/announce';
-import { formatTicketNumber, formatWait, pluralize } from '../lib/format';
+import { formatPrice, formatStoredPhone, formatTicketNumber, formatWait, pluralize } from '../lib/format';
+import { nowIn, openNow, parseHours } from '../lib/hours';
 import { QrCode } from '../components/QrCode';
 import { TvMusic, type TvMusicHandle } from '../components/TvMusic';
 import { readCode, saveCode, TvSearch } from '../components/TvSearch';
@@ -46,6 +47,8 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
   const [calling, setCalling] = useState<number | null>(null);
   const [now, setNow] = useState(() => new Date());
   const [idle, setIdle] = useState(true);
+  // Botões do topo só aparecem quando o barbeiro mexe no controle; somem sozinhos depois de 10 s.
+  const [ctlShow, setCtlShow] = useState(true);
   const [searchOpen, setSearchOpen] = useState(false);
   const [remoteBusy, setRemoteBusy] = useState(false);
   const [remoteMsg, setRemoteMsg] = useState<string | null>(null);
@@ -146,6 +149,38 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
       }
     }, 600);
     return () => window.clearTimeout(t);
+  }, [soundOn]);
+
+  useEffect(() => {
+    if (!soundOn) return;
+    let t = 0;
+    const show = () => {
+      setCtlShow(true);
+      window.clearTimeout(t);
+      t = window.setTimeout(() => {
+        setCtlShow(false);
+        // Tira o foco do botão para os controles do vídeo não ficarem por cima da música.
+        const a = document.activeElement as HTMLElement | null;
+        if (a?.matches?.('[data-tv-btn]')) a.blur();
+      }, 10000);
+    };
+    show();
+    let lastX = -1;
+    let lastY = -1;
+    const onMove = (e: MouseEvent) => {
+      if (lastX >= 0 && Math.abs(e.clientX - lastX) + Math.abs(e.clientY - lastY) >= 12) show();
+      lastX = e.clientX;
+      lastY = e.clientY;
+    };
+    window.addEventListener('keydown', show, true);
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('pointerdown', show, true);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener('keydown', show, true);
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('pointerdown', show, true);
+    };
   }, [soundOn]);
 
   // Atalhos do controle: teclas coloridas e de mídia (a função fica em keysRef, atualizada a cada tela).
@@ -405,7 +440,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
   // A tela do vídeo aparece sempre: sem música escolhida, mostra como colocar uma.
   const music = true;
   // As duas próximas: a primeira com "A seguir".
-  const maxNext = 2;
+  const maxNext = data.notice?.text ? 2 : 3;
   const hasCurrent = q?.current_number != null;
   const next = (q?.next_numbers ?? []).slice(0, maxNext);
   const more = q ? Math.max(q.waiting_count - next.length, 0) : 0;
@@ -445,6 +480,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
         <div className="flex shrink-0 items-center gap-[1vw]">
           {remoteMsg ? <span role="alert" className="max-w-[30vw] truncate text-[length:calc(var(--u)*2.2)] font-semibold text-gold-300">{remoteMsg}</span> : null}
           {!live ? <span className="text-[length:calc(var(--u)*2.2)] text-cream/50">reconectando…</span> : null}
+          <div className={`tv-header-ctl flex items-center gap-[1vw] ${ctlShow ? "" : "is-hidden"}`} data-testid="tv-header-ctl">
           {soundOn && showQueue ? (
             <>
               <button
@@ -511,6 +547,8 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
               {callSound ? 'Som ligado' : 'Som desligado'}
             </button>
           ) : null}
+          </div>
+          {soundOn && !ctlShow ? <span className="text-[length:calc(var(--u)*1.9)] text-cream/35" data-testid="tv-ctl-hint">OK mostra os botões</span> : null}
           <span className="font-display text-[length:calc(var(--u)*4.6)] tabular-nums text-cream" data-testid="tv-clock">{time}</span>
         </div>
       </header>
@@ -557,12 +595,12 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
               </div>
             ) : null
               }
-              className={`w-full ${!noticeText ? 'max-w-[calc(var(--u)*136)]' : noticeText.length > 80 ? 'max-w-[calc(var(--u)*104)]' : 'max-w-[calc(var(--u)*112)]'}`}
+              className={`w-full ${!noticeText ? 'max-w-[calc(var(--u)*116)]' : noticeText.length > 80 ? 'max-w-[calc(var(--u)*104)]' : 'max-w-[calc(var(--u)*112)]'}`}
             />
             {!hasMusic ? (
               <div
                 data-testid="tv-music-empty"
-                className={`grid aspect-video w-full place-items-center rounded-[calc(var(--u)*2.4)] bg-black/40 px-[3vw] text-center ${!noticeText ? 'max-w-[calc(var(--u)*136)]' : noticeText.length > 80 ? 'max-w-[calc(var(--u)*104)]' : 'max-w-[calc(var(--u)*112)]'}`}
+                className={`grid aspect-video w-full place-items-center rounded-[calc(var(--u)*2.4)] bg-black/40 px-[3vw] text-center ${!noticeText ? 'max-w-[calc(var(--u)*116)]' : noticeText.length > 80 ? 'max-w-[calc(var(--u)*104)]' : 'max-w-[calc(var(--u)*112)]'}`}
               >
                 <div>
                   <p className="font-display text-[length:calc(var(--u)*4.4)] text-cream">Música na TV</p>
@@ -572,7 +610,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
                 </div>
               </div>
             ) : null}
-            {notice}
+            {notice ?? <TvTicker data={data} />}
           </div>
           <section className="flex min-h-0 flex-col gap-[calc(var(--u)*2.2)]">
             {showQueue ? (
@@ -644,6 +682,12 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
               <p className="font-display uppercase text-gold-600 text-[length:calc(var(--u)*7)] leading-none">Sua vez</p>
             </div>
           </div>
+          {q?.next_numbers?.[0] != null ? (
+            <p className="absolute bottom-[calc(var(--u)*3.5)] left-1/2 -translate-x-1/2 whitespace-nowrap text-[length:calc(var(--u)*3.4)] font-semibold text-cream/80" data-testid="tv-call-next-up">
+              Se prepare: <span className="font-display text-cream">{formatTicketNumber(q.next_numbers[0])}</span>
+              {q.next_names?.[String(q.next_numbers[0])] ? <span className="text-cream"> {q.next_names[String(q.next_numbers[0])]}</span> : null}
+            </p>
+          ) : null}
         </div>
       ) : null}
 
@@ -658,6 +702,63 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
         </button>
       ) : null}
     </Screen>
+  );
+}
+
+/** Letreiro embaixo do vídeo: preços, horário de hoje, Instagram e WhatsApp, trocando sozinho. */
+function TvTicker({ data }: { data: PublicQueue }) {
+  const items: { label: string; body: ReactNode; key: string }[] = [];
+  const priced = (data.services ?? []).filter((s) => s.price_cents != null).slice(0, 4);
+  if (priced.length) {
+    items.push({
+      key: 'precos',
+      label: 'Preços',
+      body: (
+        <span className="flex flex-wrap gap-x-[2.2vw] gap-y-[calc(var(--u)*0.5)]">
+          {priced.map((s) => (
+            <span key={s.id} className="whitespace-nowrap">
+              {s.name} <strong className="font-display text-gold-300">{formatPrice(s.price_cents)}</strong>
+            </span>
+          ))}
+        </span>
+      ),
+    });
+  }
+  const week = parseHours(data.info?.hours_note);
+  if (week) {
+    const now = nowIn('America/Sao_Paulo');
+    const st = openNow(week, now);
+    items.push({ key: 'hoje', label: 'Horário', body: <span>{st.text}</span> });
+  }
+  if (data.info?.instagram) items.push({ key: 'ig', label: 'Instagram', body: <span>Siga <strong className="font-display text-cream">@{data.info.instagram}</strong></span> });
+  if (data.info?.whatsapp) items.push({ key: 'wa', label: 'WhatsApp', body: <span className="tabular-nums">{formatStoredPhone(data.info.whatsapp)}</span> });
+
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (items.length < 2) return;
+    const id = window.setInterval(() => setI((x) => x + 1), 9000);
+    return () => window.clearInterval(id);
+  }, [items.length]);
+  if (!items.length) return null;
+  const it = items[i % items.length]!;
+  return (
+    <aside
+      data-testid="tv-ticker"
+      className="mt-auto flex shrink-0 items-center gap-[2vw] overflow-hidden rounded-[calc(var(--u)*2.4)] bg-graphite-700/70 px-[2.2vw] py-[calc(var(--u)*2)]"
+    >
+      <span aria-hidden="true" className="barber-pole-mini" />
+      <div key={it.key} className="tv-ticker-in min-w-0">
+        <p className="text-[length:calc(var(--u)*2)] font-semibold text-cream/50">{it.label}</p>
+        <div className="mt-[calc(var(--u)*0.3)] text-[length:calc(var(--u)*3.2)] leading-snug text-cream/90">{it.body}</div>
+      </div>
+      {items.length > 1 ? (
+        <span className="ml-auto flex shrink-0 gap-[0.5vw]" aria-hidden="true">
+          {items.map((x, n) => (
+            <span key={x.key} className={`size-[calc(var(--u)*1)] rounded-full ${n === i % items.length ? 'bg-gold-500' : 'bg-cream/20'}`} />
+          ))}
+        </span>
+      ) : null}
+    </aside>
   );
 }
 

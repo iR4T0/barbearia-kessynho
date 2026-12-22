@@ -199,17 +199,15 @@ try {
   });
 
   await step('TV mostra as próximas senhas e quantos aguardam, em tempo real', async () => {
-    await TV.getByTestId('tv-next').getByText('e mais 1').waitFor(RT);
+    await TV.waitForFunction(() => document.querySelectorAll('[data-testid="tv-next"] li').length === 3, null, RT);
     const t = await text(TV);
-    // Só as duas próximas, a primeira com "A seguir"
-    if (!t.includes('001') || !t.includes('002')) throw new Error('faltam próximas senhas');
-    if (t.includes('003')) throw new Error('mostra mais de duas próximas');
-    eq(await TV.getByTestId('tv-next').locator('li').count(), 2, 'duas próximas');
+    // As três próximas (sem recado), a primeira com "A seguir"
+    if (!t.includes('001') || !t.includes('002') || !t.includes('003')) throw new Error('faltam próximas senhas');
     await TV.getByTestId('tv-next').locator('li').first().getByText('A seguir').waitFor();
     if (!/3\s+pessoas aguardando/.test(t)) throw new Error('falta "3 pessoas aguardando"');
-    // Só o primeiro nome das próximas (pedido da barbearia); sobrenome e a terceira não aparecem
+    // Só o primeiro nome das próximas (pedido da barbearia)
     eq(await TV.getByTestId('tv-next').getByTestId('tv-next-name').first().innerText(), 'Ana', 'primeiro nome na TV');
-    if (/Caio|Desistente/.test(t)) throw new Error('mostra sobrenome ou nome além das próximas');
+    if (/Desistente/.test(t)) throw new Error('mostra sobrenome');
   });
 
   await step('Cliente A desiste pelo link (com confirmação); B e C andam na fila', async () => {
@@ -689,6 +687,15 @@ try {
     await setTime('2027-01-30 08:35:00-03');
     await TV.keyboard.press('1');
     await TV.waitForFunction((a) => (document.querySelector('[data-testid="tv-current"]')?.textContent ?? '').trim() !== a, antes3, RT);
+    // Letreiro embaixo do vídeo e botões do topo que somem com o controle parado
+    await TV.getByTestId('tv-call').waitFor({ state: 'detached', timeout: 12000 }).catch(() => undefined);
+    await TV.getByTestId('tv-ticker').waitFor(RT);
+    await TV.waitForTimeout(10500);
+    eq(await TV.getByTestId('tv-header-ctl').evaluate((el) => getComputedStyle(el).opacity), '0', 'botões do topo somem');
+    await shot(TV, '66-tv-limpa-com-letreiro');
+    await TV.keyboard.press('ArrowRight');
+    await TV.waitForTimeout(450);
+    eq(await TV.getByTestId('tv-header-ctl').evaluate((el) => getComputedStyle(el).opacity), '1', 'botões voltam com o controle');
   });
 
   await step('Painel no celular (360 px): nada vaza para o lado, atalhos arrumados e código da TV à vista', async () => {
