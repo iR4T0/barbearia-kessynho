@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { CALL_SOUNDS, createAudio, playCallSound, type CallSoundType } from '../../lib/chime';
 import { DAY_NAMES, fmtTime, hoursToText, parseHours, WEEK_ORDER, type DayHours } from '../../lib/hours';
 import { adminGetSettings, adminSaveServices, adminSaveSettings } from '../../lib/api';
 import { friendlyMessage } from '../../lib/errors';
@@ -133,6 +134,9 @@ interface Form {
   tv_youtube: string;
   youtube_api_key: string;
   google_review_url: string;
+  call_sound_on: boolean;
+  call_sound_type: string;
+  call_sound_volume: number;
   services: { id?: string; name: string; price: string }[];
 }
 
@@ -162,6 +166,9 @@ export function SettingsDialog({ open, shopId, onClose, onSaved }: { open: boole
           tv_youtube: s.tv_youtube ?? '',
           youtube_api_key: s.youtube_api_key ?? '',
           google_review_url: s.google_review_url ?? '',
+          call_sound_on: s.call_sound_on ?? true,
+          call_sound_type: s.call_sound_type ?? 'recepcao',
+          call_sound_volume: s.call_sound_volume ?? 70,
           services: (s.services ?? []).map((x) => ({ id: x.id, name: x.name, price: x.price_cents != null ? formatPrice(x.price_cents).replace('R$ ', '') : '' })),
         }),
       )
@@ -169,6 +176,18 @@ export function SettingsDialog({ open, shopId, onClose, onSaved }: { open: boole
   }, [open, shopId]);
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => (f ? { ...f, [k]: v } : f));
+
+  // "Testar som": toca aqui no celular o mesmo som que a TV vai tocar.
+  const audio = useRef<AudioContext | null>(null);
+  function testSound() {
+    if (!form) return;
+    try {
+      if (!audio.current) audio.current = createAudio();
+      playCallSound(audio.current, form.call_sound_type as CallSoundType, form.call_sound_volume);
+    } catch {
+      /* aparelho sem som */
+    }
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -341,6 +360,65 @@ export function SettingsDialog({ open, shopId, onClose, onSaved }: { open: boole
           </div>
 
           <div hidden={section !== 'tv'} className="min-h-[22rem] space-y-5">
+            <fieldset data-testid="call-sound">
+              <legend className="text-sm font-semibold text-cream">Som da chamada</legend>
+              <div className="mt-1 divide-y divide-white/8 border-y border-white/8">
+                <div className="flex items-center justify-between gap-3 py-3">
+                  <span className="text-[15px] font-semibold text-cream">Tocar som ao chamar</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={form.call_sound_on}
+                    aria-label="Tocar som ao chamar"
+                    onClick={() => set('call_sound_on', !form.call_sound_on)}
+                    className={`relative h-6 w-10 shrink-0 rounded-full ${form.call_sound_on ? 'bg-gold-500' : 'bg-white/15'}`}
+                  >
+                    <span className={`absolute top-0.5 size-5 rounded-full bg-white ${form.call_sound_on ? 'left-[18px]' : 'left-0.5'}`} />
+                  </button>
+                </div>
+                {form.call_sound_on ? (
+                  <>
+                    <Row label="Som" htmlFor="set-sound">
+                      <select
+                        id="set-sound"
+                        className="h-11 max-w-[13rem] rounded-lg border border-white/10 bg-ink/70 px-2 text-[15px] text-cream"
+                        value={form.call_sound_type}
+                        onChange={(e) => set('call_sound_type', e.target.value)}
+                      >
+                        {CALL_SOUNDS.map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                    </Row>
+                    <div className="py-3">
+                      <label htmlFor="set-volume" className="flex items-center justify-between text-[15px] font-semibold text-cream">
+                        Volume <span className="tabular-nums text-cream/60" data-testid="call-volume">{form.call_sound_volume}%</span>
+                      </label>
+                      <input
+                        id="set-volume"
+                        type="range"
+                        min={10}
+                        max={100}
+                        step={10}
+                        className="mt-2 w-full accent-gold-500"
+                        value={form.call_sound_volume}
+                        onChange={(e) => set('call_sound_volume', Number(e.target.value))}
+                      />
+                    </div>
+                    <div className="py-3">
+                      <Button type="button" variant="outline" full onClick={testSound}>
+                        Testar som
+                      </Button>
+                      <p className="mt-1.5 text-xs text-cream/50">Toca aqui no celular. Na TV, vale depois de salvar.</p>
+                    </div>
+                  </>
+                ) : (
+                  <p className="py-3 text-sm text-cream/55">A TV chama só na tela, sem som e sem voz.</p>
+                )}
+              </div>
+            </fieldset>
             <Field label="Música de fundo (link do YouTube)" htmlFor="set-youtube" hint="Toca quando a fila de músicas está vazia. Playlist ou vídeo. Vazio = sem música.">
               <input
                 id="set-youtube"

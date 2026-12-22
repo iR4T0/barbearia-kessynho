@@ -110,3 +110,16 @@ test('describeSymbol traduz o tempo', async () => {
   assert.equal(describeSymbol('lightrain'), 'Garoa');
   assert.equal(describeSymbol('clearsky_day'), 'Céu limpo');
 });
+
+test('chamada: identificação única e toca uma vez só', async () => {
+  const { callKey, shouldAnnounceCall } = await import('../../src/lib/announce.ts');
+  const k1 = callKey(5, '2027-01-01T10:00:00Z');
+  const k2 = callKey(5, '2027-01-01T10:05:00Z');
+  assert.equal(callKey(null, 'x'), null);
+  assert.equal(shouldAnnounceCall(undefined, k1, null), false, 'primeira carga/recarregar não toca');
+  assert.equal(shouldAnnounceCall(callKey(4, 'a'), k1, null), true, 'senha nova toca');
+  assert.equal(shouldAnnounceCall(k1, k1, null), false, 'atualização repetida não toca');
+  assert.equal(shouldAnnounceCall(k1, k2, null), true, 'chamar de novo toca');
+  assert.equal(shouldAnnounceCall(callKey(4, 'a'), k1, k1), false, 'chamada que já tocou não toca de novo');
+  assert.equal(shouldAnnounceCall(k1, null, null), false, 'ninguém na cadeira');
+});

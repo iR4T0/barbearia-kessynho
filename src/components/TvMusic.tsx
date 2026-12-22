@@ -212,12 +212,14 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
     return true;
   };
 
-  // Guarda a posição a cada poucos segundos enquanto toca.
+  // Guarda a posição a cada poucos segundos enquanto toca, e na hora de recarregar/fechar a página.
   useEffect(() => {
-    const id = window.setInterval(() => {
+    const save = (force: boolean) => {
       const p = player.current;
       if (!p || !ready.current || !live.current.seed) return;
-      if (safeGet(() => p.getPlayerState()) !== PLAYING) return;
+      const st = safeGet(() => p.getPlayerState());
+      // Ao sair, guarda também se estiver pausada; vídeo ainda carregando (sem posição) não apaga o que já estava guardado.
+      if (st !== PLAYING && !(force && st === 2)) return;
       const vid = safeGet(() => p.getVideoData?.()?.video_id);
       if (!vid) return;
       writePos({
@@ -227,8 +229,16 @@ export const TvMusic = forwardRef<TvMusicHandle, Props>(function TvMusic({ url, 
         t: safeGet(() => p.getCurrentTime?.()) ?? 0,
         at: Date.now(),
       });
-    }, 4000);
-    return () => window.clearInterval(id);
+    };
+    const id = window.setInterval(() => save(false), 3000);
+    const onLeave = () => save(true);
+    window.addEventListener('pagehide', onLeave);
+    window.addEventListener('beforeunload', onLeave);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('pagehide', onLeave);
+      window.removeEventListener('beforeunload', onLeave);
+    };
   }, []);
 
   useImperativeHandle(ref, () => ({

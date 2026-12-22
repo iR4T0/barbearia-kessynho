@@ -246,16 +246,27 @@ try {
   });
 
   await step('CHAMAR PRÓXIMO: TV mostra 002 em destaque, sem recarregar', async () => {
+    const c0 = await TV.evaluate(() => window.__chimes);
     await admin.getByRole('button', { name: 'Chamar próximo' }).click();
     await TV.getByTestId('tv-call').getByText('002').waitFor(RT);
-    // Nome de quem foi chamado aparece junto (só o atual)
+    const shownAt = Date.now();
+    // Nome de quem foi chamado aparece junto (só o atual) e "Sua vez chegou!"
     await TV.getByTestId('tv-call-name').getByText('Bruno').waitFor(RT);
-    // Som: toca o "dim-dom" e fala a senha
+    eq((await TV.getByTestId('tv-call-msg').innerText()).trim().toLowerCase(), 'sua vez chegou!', 'mensagem da chamada');
+    // Som: campainha de dois toques (2 toques x 3 parciais) e fala a senha
     await TV.waitForFunction(() => window.__spoken.some((t) => t.startsWith('Senha 2') && t.endsWith('Sua vez.')), null, RT);
-    if (!(await TV.evaluate(() => window.__chimes)) ) throw new Error('não tocou o aviso');
-    await TV.waitForTimeout(600);
+    await TV.waitForTimeout(400);
     await shot(TV, '56-tv-chamada-tela-cheia');
     await TV.getByTestId('tv-call').waitFor({ state: 'detached', timeout: 12000 });
+    const shownMs = Date.now() - shownAt;
+    if (shownMs < 2500 || shownMs > 3900) throw new Error(`chamada ficou ${shownMs} ms na tela (esperado 3 s)`);
+    eq((await TV.evaluate(() => window.__chimes)) - c0, 6, 'campainha tocou uma vez só (dois toques)');
+    // Recarregar a página não toca a mesma chamada de novo
+    await TV.reload();
+    await TV.getByTestId('tv-current').getByText('002').waitFor(RT);
+    await TV.keyboard.press('Enter');
+    await TV.waitForTimeout(1500);
+    eq(await TV.getByTestId('tv-call').count(), 0, 'recarregar não repete a chamada');
     eq((await TV.getByTestId('tv-current').innerText()).trim(), '002', 'senha atual na TV');
     await TV.getByText('Sua vez', { exact: true }).first().waitFor();
     await shot(TV, '55-tv-chamando');
@@ -409,6 +420,14 @@ try {
     await dlg.getByRole('tab', { name: 'TV' }).click();
     await dlg.getByLabel('Chave do YouTube (para pesquisar músicas)').fill('AIzaSyA-1234567890abcdefghijklmnopqrstu');
     await dlg.getByLabel('Música de fundo (link do YouTube)').fill('');
+    // Som da chamada: tipo, volume e testar
+    const cs = dlg.getByTestId('call-sound');
+    eq(await cs.getByRole('switch', { name: 'Tocar som ao chamar' }).getAttribute('aria-checked'), 'true', 'som ligado por padrão');
+    await cs.getByLabel('Som', { exact: true }).selectOption('sino');
+    await cs.getByLabel('Volume', { exact: false }).fill('40');
+    eq((await cs.getByTestId('call-volume').innerText()).trim(), '40%', 'volume escolhido');
+    await cs.getByRole('button', { name: 'Testar som' }).click();
+    await shot(admin, '69-ajustes-som-da-chamada');
     await dlg.getByRole('button', { name: 'Salvar ajustes' }).click();
     await admin.getByText('Ajustes salvos.').first().waitFor();
     // Pesquisa e toca
@@ -427,7 +446,7 @@ try {
     await TV.reload();
     await TV.getByTestId('tv-current').waitFor();
     await TV.keyboard.press('Enter');
-    await ytWait(TV, () => window.__ytCalls.some((c) => c.endsWith('playlist:RDradio000002')) && window.__ytCalls.includes('play'), RT);
+    await ytWait(TV, () => window.__ytCalls.includes('playlist:RDradio000002') || (window.__ytCalls.includes('cueplaylist:RDradio000002') && window.__ytCalls.includes('play')), RT);
     eq(await TV.evaluate(() => window.__ytPlayer.vid), 'radio000002', 'continuou da música que estava tocando');
     await admin.getByTestId('music-results').getByRole('button', { name: 'Depois desta' }).nth(1).click();
     await admin.getByTestId('music-radio').waitFor({ state: 'detached' });

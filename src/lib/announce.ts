@@ -17,3 +17,19 @@ export function speechText(n: number, name?: string | null): string {
   const who = name?.trim();
   return who ? `Senha ${n}, ${who}. Sua vez.` : `Senha ${n}. Sua vez.`;
 }
+
+/** Identificação única de cada chamada: número + horário em que foi chamado ("Chamar de novo" gera outra). */
+export function callKey(n: number | null | undefined, calledAt: string | null | undefined): string | null {
+  return n === null || n === undefined ? null : `${n}|${calledAt ?? ''}`;
+}
+
+/**
+ * Toca a chamada? Só uma vez por chamada:
+ * - primeira carga da tela (prev === undefined) não toca, nem ao recarregar a página;
+ * - a mesma chamada que já tocou (last, guardada no aparelho) não toca de novo,
+ *   mesmo que o Supabase mande a mesma atualização duas vezes.
+ */
+export function shouldAnnounceCall(prev: string | null | undefined, next: string | null, last: string | null): boolean {
+  if (prev === undefined || next === null) return false;
+  return next !== prev && next !== last;
+}

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { createAudio, playChime } from '../lib/chime';
+import { createAudio, playCallSound, type CallSoundType } from '../lib/chime';
 import { useLiveData } from '../hooks/useLiveData';
 import { getPublicQueue, tvMusicAdvance, tvRemote } from '../lib/api';
 import { friendlyMessage } from '../lib/errors';
-import { shouldAnnounce, speechText } from '../lib/announce';
+import { callKey, shouldAnnounceCall, speechText } from '../lib/announce';
 import { formatPrice, formatStoredPhone, formatTicketNumber, formatWait, pluralize } from '../lib/format';
 import { nowIn, openNow, parseHours } from '../lib/hours';
 import { useWeather, WEATHER_PLACE } from '../lib/weather';
@@ -27,7 +27,9 @@ const STATE_TEXT: Record<Exclude<QueueState, 'open'>, string> = {
   closed_day: 'Hoje não tem fila por senha.',
 };
 
-const CALL_MS = 7000;
+/** A chamada fica na tela por exatamente 3 segundos. */
+const CALL_MS = 3000;
+const LAST_CALL_KEY = 'tv-last-call';
 const CALL_SOUND_KEY = 'tv-call-sound';
 
 function readCallSound() {
@@ -47,7 +49,7 @@ interface WakeLockLike {
 export function TvPage({ slug, clientPath }: { slug: string; clientPath: string }) {
   const [shopId, setShopId] = useState<string | null>(null);
   const [soundOn, setSoundOn] = useState(false);
-  const [calling, setCalling] = useState<number | null>(null);
+  const [calling, setCalling] = useState<{ n: number; key: string } | null>(null);
   const [now, setNow] = useState(() => new Date());
   const [idle, setIdle] = useState(true);
   const weather = useWeather();
@@ -281,39 +283,49 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
 
   const current = data && data.found ? (data.queue?.current_number ?? null) : undefined;
   const calledAt = data && data.found ? (data.queue?.current_called_at ?? null) : null;
-  const prevCalledAt = useRef<string | null | undefined>(undefined);
   const nameRef = useRef<string | null>(null);
   nameRef.current = data && data.found ? (data.queue?.current_name ?? null) : null;
 
-  // "Chamar de novo": mesma senha, horário de chamada novo.
-  useEffect(() => {
-    const prev = prevCalledAt.current;
-    prevCalledAt.current = calledAt;
-    if (prev === undefined || prev === null || calledAt === null || prev === calledAt) return;
-    if (current == null || prevNumber.current !== current) return; // número novo: o efeito de baixo cuida
-    setCalling(current);
-    musicRef.current?.duck();
-    if (soundOn && callSoundRef.current) {
-      playChime(audioRef.current);
-      window.setTimeout(() => speak(speechText(current, nameRef.current)), 900);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [calledAt]);
+  // Som da chamada, como o barbeiro deixou nos Ajustes.
+  const sound = data && data.found ? data.info?.call_sound : null;
+  const soundCfg = useRef({ on: true, type: 'recepcao' as CallSoundType, volume: 70 });
+  soundCfg.current = { on: sound?.on ?? true, type: (sound?.type as CallSoundType) ?? 'recepcao', volume: sound?.volume ?? 70 };
 
-  // Chamada nova: número na tela inteira + som + voz
+  // Cada chamada tem uma identificação (número + horário da chamada): toca uma vez só,
+  // mesmo com atualização repetida do Supabase, e não toca de novo ao recarregar a página.
+  const key = callKey(current, calledAt);
+  const prevKey = useRef<string | null | undefined>(undefined);
   useEffect(() => {
     if (current === undefined) return; // ainda carregando
-    const prev = prevNumber.current;
-    prevNumber.current = current;
-    if (!shouldAnnounce(prev, current) || current === null) return;
-
-    setCalling(current);
-    musicRef.current?.duck();
-    if (soundOn && callSoundRef.current) {
-      playChime(audioRef.current);
-      window.setTimeout(() => speak(speechText(current, nameRef.current)), 900);
+    const prev = prevKey.current;
+    prevKey.current = key;
+    let last: string | null = null;
+    try {
+      last = window.localStorage.getItem(LAST_CALL_KEY);
+    } catch {
+      /* sem armazenamento */
     }
-  }, [current, soundOn]);
+    if (!shouldAnnounceCall(prev, key, last) || current === null) return;
+    try {
+      window.localStorage.setItem(LAST_CALL_KEY, key as string);
+    } catch {
+      /* sem armazenamento */
+    }
+    prevNumber.current = current;
+    setCalling({ n: current, key: key as string });
+    musicRef.current?.duck();
+    const cfg = soundCfg.current;
+    if (soundOn && cfg.on) {
+      // Se o som falhar, a chamada na tela continua normalmente.
+      try {
+        playCallSound(audioRef.current, cfg.type, cfg.volume);
+      } catch {
+        /* sem som */
+      }
+      window.setTimeout(() => speak(speechText(current, nameRef.current)), 1100);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, current, soundOn]);
 
   // A tela cheia da chamada some sozinha (timer próprio: não depende da fila mudar).
   useEffect(() => {
@@ -323,7 +335,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
       musicRef.current?.resume();
     }, CALL_MS);
     return () => window.clearTimeout(t);
-  }, [calling]);
+  }, [calling?.key]);
 
   const enabledRef = useRef(false);
   function enableSound() {
@@ -332,7 +344,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
     try {
       if (!audioRef.current) audioRef.current = createAudio();
       void audioRef.current?.resume();
-      playChime(audioRef.current); // confirma que o som funciona
+      playCallSound(audioRef.current, soundCfg.current.type, soundCfg.current.volume); // confirma que o som funciona
     } catch {
       /* sem áudio: segue só com o visual */
     }
@@ -440,7 +452,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
   const time = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
   const showQueue = data.state === 'open' || (data.state === 'paused' && q?.current_number != null);
   const takingOnline = data.state === 'open' && !data.online?.closed_reason;
-  const callName = calling !== null && q?.current_number === calling ? (q?.current_name ?? null) : null;
+  const callName = calling !== null && q?.current_number === calling.n ? (q?.current_name ?? null) : null;
   // Recado: quanto mais longo, menor a letra, para caber inteiro (até 140 letras).
   const noticeText = data.notice?.text ?? '';
   const noticeSize = noticeText.length <= 40 ? 4.2 : noticeText.length <= 80 ? 3.2 : 2.6;
@@ -645,7 +657,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
             <div className="px-[3vw] pb-[calc(var(--u)*2.5)] pt-[calc(var(--u)*4)]">
               <p className="font-semibold uppercase tracking-wide text-[#5b6476] text-[length:calc(var(--u)*4.4)]">Senha</p>
               <p className={`ticket-number tv-call-number leading-none ${callName ? 'text-[length:calc(var(--u)*36)]' : 'text-[length:calc(var(--u)*44)]'}`}>
-                {formatTicketNumber(calling)}
+                {formatTicketNumber(calling.n)}
               </p>
               {callName ? (
                 <p className="mt-[calc(var(--u)*1.5)] truncate font-display text-[length:calc(var(--u)*9)] leading-tight text-[#141a26]" data-testid="tv-call-name">
@@ -654,7 +666,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
               ) : null}
             </div>
             <div className="ticket-perf px-[3vw] py-[calc(var(--u)*3)]">
-              <p className="font-display uppercase text-gold-600 text-[length:calc(var(--u)*7)] leading-none">Sua vez</p>
+              <p className="font-display uppercase text-gold-600 text-[length:calc(var(--u)*7)] leading-none" data-testid="tv-call-msg">Sua vez chegou!</p>
             </div>
           </div>
           {q?.next_numbers?.[0] != null ? (

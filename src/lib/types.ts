@@ -78,6 +78,8 @@ export interface PublicQueue {
     hours_note: string | null;
     /** Link para avaliar a barbearia no Google. */
     google_review?: string | null;
+    /** Som da chamada na TV (Ajustes do barbeiro). */
+    call_sound?: { on: boolean; type: string; volume: number } | null;
   };
   /** Regras da retirada pelo celular (ajustes do barbeiro). */
   online?: {
@@ -106,6 +108,9 @@ export interface AdminSettings {
   tv_youtube?: string | null;
   youtube_api_key?: string | null;
   google_review_url?: string | null;
+  call_sound_on?: boolean;
+  call_sound_type?: string;
+  call_sound_volume?: number;
   services?: Service[];
   /** Código que a TV pede para pesquisar música pelo controle. */
   tv_code?: string;

@@ -413,4 +413,14 @@ select public.issue_ticket_online('barbearia-a', 'Amigo Teste', '(27) 98888-1111
 select public.issue_ticket_online('barbearia-a', 'Primo Teste', '(27) 98888-1111', null) as m4 \gset
 select t.raises('no maximo 4 senhas por telefone', $$select public.issue_ticket_online('barbearia-a','Tio Teste','27988881111',null)$$, 'PHONE_ALREADY_HAS_TICKET');
 
+\echo '--- Som da chamada (0023) ---'
+:as_a
+select t.eq('som ligado por padrao', (public.admin_get_settings(:'shop_a'))->>'call_sound_on', 'true');
+select public.admin_save_settings(:'shop_a', public.admin_get_settings(:'shop_a') || '{"call_sound_on":false,"call_sound_type":"sino","call_sound_volume":40}'::jsonb) as cs \gset
+select t.eq('guarda tipo e volume', (:'cs'::jsonb)->>'call_sound_type' || '/' || ((:'cs'::jsonb)->>'call_sound_volume'), 'sino/40');
+select t.raises('tipo de som invalido', format($$select public.admin_save_settings(%L, public.admin_get_settings(%L) || '{"call_sound_type":"buzina"}'::jsonb)$$, :'shop_a', :'shop_a'), 'INVALID_CALL_SOUND');
+select t.raises('volume invalido', format($$select public.admin_save_settings(%L, public.admin_get_settings(%L) || '{"call_sound_volume":150}'::jsonb)$$, :'shop_a', :'shop_a'), 'INVALID_CALL_SOUND');
+:as_anon
+select t.eq('tv recebe o som', (public.get_public_queue('barbearia-a'))->'info'->'call_sound'->>'on', 'false');
+
 \echo 'MELHORIAS: TODOS OS TESTES PASSARAM'

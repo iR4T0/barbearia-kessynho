@@ -22,6 +22,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   INVALID_YOUTUBE: 'Cole um link do YouTube (vídeo ou playlist), ou deixe em branco.',
   NO_CURRENT_TICKET: 'Não tem ninguém chamado agora.',
   INVALID_TV_CODE: 'Código errado. Confira no painel do barbeiro, em "Colocar na TV".',
+  INVALID_CALL_SOUND: 'Som da chamada inválido. Escolha um dos sons e um volume de 0 a 100.',
   INVALID_REVIEW_URL: 'Esse link não é do Google. Cole o link de avaliação (g.page/r/...) ou o link da barbearia no Google Maps.',
   INVALID_YOUTUBE_KEY: 'Essa chave do YouTube não parece certa. Copie de novo (começa com AIza).',
   INVALID_VIDEO: 'Não deu para usar esse vídeo. Tente outro.',
