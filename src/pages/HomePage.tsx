@@ -321,12 +321,16 @@ export function HomePage({ slug }: { slug: string }) {
         </p>
         {info?.address ? (
           <a
-            className="mt-3 inline-block text-[15px] text-cream/80 underline underline-offset-4"
+            className="mt-6 flex items-center gap-3 rounded-2xl bg-graphite-700 p-4 hover:bg-graphite-600"
             href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(info.address)}`}
             target="_blank"
             rel="noreferrer"
+            aria-label={`Como chegar: ${info.address}`}
+            data-testid="directions"
           >
-            {info.address}
+            <PinIcon />
+            <span className="min-w-0 flex-1 text-[15px] leading-snug text-cream/85">{info.address}</span>
+            <span className="shrink-0 rounded-full bg-gold-500 px-3 py-1.5 text-sm font-semibold text-white">Como chegar</span>
           </a>
         ) : null}
 
@@ -387,6 +391,15 @@ function Narrow({ children }: { children: ReactNode }) {
 }
 
 const iconProps = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
+
+function PinIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-6 shrink-0 text-gold-400" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z" />
+      <circle cx="12" cy="9.5" r="2.5" />
+    </svg>
+  );
+}
 
 function PhoneIcon() {
   return (

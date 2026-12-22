@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { DAY_NAMES, fmtDay, parseHours, WEEK_ORDER } from '../../lib/hours';
+import { DAY_NAMES, fmtTime, hoursToText, parseHours, WEEK_ORDER, type DayHours } from '../../lib/hours';
 import { adminGetSettings, adminSaveServices, adminSaveSettings } from '../../lib/api';
 import { friendlyMessage } from '../../lib/errors';
 import { formatPrice, formatStoredPhone, maskPhone, parsePrice } from '../../lib/format';
@@ -40,24 +40,84 @@ function Row({ label, hint, htmlFor, children }: { label: string; hint?: string;
   );
 }
 
-/** Mostra como o horário vai aparecer para o cliente (ou avisa se não deu para entender). */
-function HoursPreview({ note }: { note: string }) {
-  const week = parseHours(note);
-  if (!week) {
-    return <p className="rounded-xl bg-warn/10 px-3 py-2 text-xs text-amber-100">Não entendi esse horário. Ele vai aparecer do jeito que está escrito.</p>;
-  }
+/** Horários de 30 em 30 min, das 5h às 23h30. */
+const TIMES = Array.from({ length: 38 }, (_, i) => 300 + i * 30);
+const withTime = (m: number) => (TIMES.includes(m) ? TIMES : [...TIMES, m].sort((a, b) => a - b));
+
+/** Horário da barbearia, dia por dia: aberto ou fechado, abre e fecha. Vira o texto que a página mostra. */
+function HoursEditor({ note, onChange }: { note: string; onChange: (text: string) => void }) {
+  const parsed = parseHours(note);
+  const [week, setWeek] = useState<DayHours[]>(() =>
+    parsed ?? [null, { open: 480, close: 1140 }, { open: 480, close: 1140 }, { open: 480, close: 1140 }, { open: 480, close: 1140 }, { open: 480, close: 1140 }, { open: 480, close: 1140 }],
+  );
+  const update = (d: number, h: DayHours) => {
+    const next = week.map((x, i) => (i === d ? h : x));
+    setWeek(next);
+    onChange(hoursToText(next));
+  };
   return (
-    <div className="rounded-xl bg-white/[0.04] px-3 py-2" data-testid="hours-preview">
-      <p className="text-xs font-semibold text-cream/50">Como o cliente vê</p>
-      <ul className="mt-1 grid grid-cols-2 gap-x-4 text-[13px]">
-        {WEEK_ORDER.map((d) => (
-          <li key={d} className="flex justify-between gap-2 py-0.5">
-            <span className="text-cream/60">{DAY_NAMES[d]}</span>
-            <span className={week[d] === 'closed' ? 'text-cream/40' : 'text-cream'}>{fmtDay(week[d])}</span>
-          </li>
-        ))}
+    <fieldset data-testid="hours-editor">
+      <legend className="text-sm font-semibold text-cream">Horário de funcionamento</legend>
+      {!parsed && note.trim() ? <p className="mt-1 text-xs text-amber-100">Antes estava escrito: "{note}". Confira os dias abaixo e salve.</p> : null}
+      <ul className="mt-2 divide-y divide-white/8 rounded-xl bg-white/[0.03]">
+        {WEEK_ORDER.map((d) => {
+          const h = week[d];
+          const open = !!h && h !== 'closed';
+          return (
+            <li key={d} className="flex min-h-12 items-center gap-2 px-3 py-1.5">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={open}
+                aria-label={`${DAY_NAMES[d]} aberto`}
+                onClick={() => update(d, open ? 'closed' : { open: 480, close: d === 0 ? 720 : 1140 })}
+                className={`relative h-6 w-10 shrink-0 rounded-full ${open ? 'bg-gold-500' : 'bg-white/15'}`}
+              >
+                <span className={`absolute top-0.5 size-5 rounded-full bg-white ${open ? 'left-[18px]' : 'left-0.5'}`} />
+              </button>
+              <span className={`w-[4.5rem] text-[15px] ${open ? 'font-semibold text-cream' : 'text-cream/45'}`}>{DAY_NAMES[d]}</span>
+              {open ? (
+                <span className="ml-auto flex items-center gap-1.5 text-sm text-cream/50">
+                  <select
+                    aria-label={`${DAY_NAMES[d]} abre`}
+                    className="h-10 w-[5.2rem] rounded-lg border border-white/10 bg-ink/70 px-2 text-center text-[15px] text-cream"
+                    value={h.open}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      if (v < h.close) update(d, { ...h, open: v });
+                    }}
+                  >
+                    {withTime(h.open).map((t) => (
+                      <option key={t} value={t}>
+                        {fmtTime(t)}
+                      </option>
+                    ))}
+                  </select>
+                  às
+                  <select
+                    aria-label={`${DAY_NAMES[d]} fecha`}
+                    className="h-10 w-[5.2rem] rounded-lg border border-white/10 bg-ink/70 px-2 text-center text-[15px] text-cream"
+                    value={h.close}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      if (v > h.open) update(d, { ...h, close: v });
+                    }}
+                  >
+                    {withTime(h.close).map((t) => (
+                      <option key={t} value={t}>
+                        {fmtTime(t)}
+                      </option>
+                    ))}
+                  </select>
+                </span>
+              ) : (
+                <span className="ml-auto text-sm text-cream/40">Fechado</span>
+              )}
+            </li>
+          );
+        })}
       </ul>
-    </div>
+    </fieldset>
   );
 }
 
@@ -250,10 +310,7 @@ export function SettingsDialog({ open, shopId, onClose, onSaved }: { open: boole
           </div>
 
           <div hidden={section !== 'pagina'} className="min-h-[22rem] space-y-5">
-            <Field label="Horário de funcionamento" htmlFor="set-hours" hint="Ex.: Seg a sáb, das 8h às 19h. Dom, das 8h às 12h. Fechado às quartas.">
-              <input id="set-hours" className={inputClass} value={form.hours_note} maxLength={120} onChange={(e) => set('hours_note', e.target.value)} />
-            </Field>
-            {form.hours_note.trim() ? <HoursPreview note={form.hours_note} /> : null}
+            <HoursEditor note={form.hours_note} onChange={(t) => set('hours_note', t)} />
             <Field label="Endereço" htmlFor="set-address" hint="Abre no mapa quando o cliente toca.">
               <input id="set-address" className={inputClass} value={form.address} maxLength={160} placeholder="Rua, número, bairro, cidade" onChange={(e) => set('address', e.target.value)} />
             </Field>

@@ -112,3 +112,36 @@ export function nextQueueDay(weekdays: number[], today: number): string | null {
   }
   return null;
 }
+
+const SHORT = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const PLURAL = ['domingos', 'segundas', 'terças', 'quartas', 'quintas', 'sextas', 'sábados'];
+
+function joinPt(xs: string[]): string {
+  return xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}`;
+}
+
+/**
+ * Monta o texto do horário a partir dos dias (o mesmo texto que parseHours entende):
+ * "Seg, ter, qui, sex e sáb, das 8h às 19h. Dom, das 8h às 12h. Fechado às quartas."
+ */
+export function hoursToText(week: DayHours[]): string {
+  const groups = new Map<string, number[]>();
+  const closed: number[] = [];
+  for (const d of WEEK_ORDER) {
+    const h = week[d];
+    if (h === 'closed' || !h) closed.push(d);
+    else {
+      const k = `${h.open}-${h.close}`;
+      groups.set(k, [...(groups.get(k) ?? []), d]);
+    }
+  }
+  const parts = [...groups.entries()].map(([k, days]) => {
+    const [o, c] = k.split('-').map(Number) as [number, number];
+    const names = joinPt(days.map((d) => SHORT[d]!));
+    return `${names.charAt(0).toUpperCase()}${names.slice(1)}, das ${fmtTime(o)} às ${fmtTime(c)}`;
+  });
+  if (closed.length && closed.length < 7) {
+    parts.push(`Fechado ${joinPt(closed.map((d) => `${d === 0 || d === 6 ? 'aos' : 'às'} ${PLURAL[d]}`))}`);
+  }
+  return parts.length ? `${parts.join('. ')}.` : '';
+}

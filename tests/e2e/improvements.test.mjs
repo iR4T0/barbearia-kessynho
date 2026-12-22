@@ -103,6 +103,10 @@ try {
   });
 
   TV = await newPage(tv);
+  // Tempo agora (api.met.no) simulado
+  await TV.context().route('https://api.met.no/**', (r) =>
+    r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ properties: { timeseries: [{ data: { instant: { details: { air_temperature: 30.6 } }, next_1_hours: { summary: { symbol_code: 'partlycloudy_day' } } } }] } }) }),
+  );
   // Registra o que a TV fala e os toques do "dim-dom" (o navegador de teste não tem alto-falante).
   await TV.addInitScript(() => {
     window.__spoken = [];
@@ -700,6 +704,7 @@ try {
     // Letreiro embaixo do vídeo e botões do topo que somem com o controle parado
     await TV.getByTestId('tv-call').waitFor({ state: 'detached', timeout: 12000 }).catch(() => undefined);
     await TV.getByTestId('tv-ticker').waitFor(RT);
+    await TV.getByTestId('tv-weather').getByText('31°').waitFor(RT);
     await TV.waitForTimeout(10500);
     eq(await TV.getByTestId('tv-header-ctl').evaluate((el) => getComputedStyle(el).opacity), '0', 'botões do topo somem');
     await shot(TV, '66-tv-limpa-com-letreiro');
@@ -781,7 +786,11 @@ try {
         await admin.screenshot({ path: `${OUT}/${f}.png` });
       }
       await d2.getByRole('tab', { name: 'Página' }).click();
-      await d2.getByTestId('hours-preview').waitFor();
+      await d2.getByTestId('hours-editor').waitFor();
+      await admin.screenshot({ path: `${OUT}/42e-ajustes-horario.png`, fullPage: false });
+      await d2.getByRole('switch', { name: 'Quarta aberto' }).click();
+      await d2.getByLabel('Quarta abre').waitFor();
+      eq(await d2.getByRole('switch', { name: 'Quarta aberto' }).getAttribute('aria-checked'), 'true', 'quarta aberta');
       await admin.keyboard.press('Escape');
       await admin.setViewportSize(vp);
     }

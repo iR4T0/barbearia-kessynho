@@ -91,3 +91,22 @@ test('etaClock mostra o horário previsto arredondado', async () => {
   assert.equal(etaClock(36, base), '15h40');
   assert.equal(etaClock(58, base), '16h');
 });
+
+test('hoursToText volta para o mesmo horário', async () => {
+  const { hoursToText, parseHours: ph, fmtDay: fd } = await import('../../src/lib/hours.ts');
+  const w = ph('Seg, ter e qui a sáb, das 8h às 19h. Dom, das 8h às 12h. Fechado às quartas.')!;
+  const t = hoursToText(w);
+  assert.equal(t, 'Seg, ter, qui, sex e sáb, das 8h às 19h. Dom, das 8h às 12h. Fechado às quartas.');
+  const back = ph(t)!;
+  for (let d = 0; d < 7; d++) assert.equal(fd(back[d]), fd(w[d]));
+  w[2] = { open: 510, close: 1110 };
+  assert.equal(fd(ph(hoursToText(w))![2]), '8h30 às 18h30');
+});
+
+test('describeSymbol traduz o tempo', async () => {
+  const { describeSymbol } = await import('../../src/lib/weather.ts');
+  assert.equal(describeSymbol('partlycloudy_day'), 'Parcialmente nublado');
+  assert.equal(describeSymbol('rainshowers_night'), 'Pancadas de chuva');
+  assert.equal(describeSymbol('lightrain'), 'Garoa');
+  assert.equal(describeSymbol('clearsky_day'), 'Céu limpo');
+});

@@ -6,6 +6,7 @@ import { friendlyMessage } from '../lib/errors';
 import { shouldAnnounce, speechText } from '../lib/announce';
 import { formatPrice, formatStoredPhone, formatTicketNumber, formatWait, pluralize } from '../lib/format';
 import { nowIn, openNow, parseHours } from '../lib/hours';
+import { useWeather, WEATHER_PLACE } from '../lib/weather';
 import { QrCode } from '../components/QrCode';
 import { TvMusic, type TvMusicHandle } from '../components/TvMusic';
 import { readCode, saveCode, TvSearch } from '../components/TvSearch';
@@ -47,6 +48,7 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
   const [calling, setCalling] = useState<number | null>(null);
   const [now, setNow] = useState(() => new Date());
   const [idle, setIdle] = useState(true);
+  const weather = useWeather();
   // Botões do topo só aparecem quando o barbeiro mexe no controle; somem sozinhos depois de 10 s.
   const [ctlShow, setCtlShow] = useState(true);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -549,6 +551,12 @@ export function TvPage({ slug, clientPath }: { slug: string; clientPath: string 
           ) : null}
           </div>
           {soundOn && !ctlShow ? <span className="text-[length:calc(var(--u)*1.9)] text-cream/35" data-testid="tv-ctl-hint">OK mostra os botões</span> : null}
+          {weather ? (
+            <span className="flex flex-col items-end leading-tight" data-testid="tv-weather">
+              <span className="font-display text-[length:calc(var(--u)*3.4)] tabular-nums text-cream">{weather.temp}°</span>
+              <span className="text-[length:calc(var(--u)*1.7)] text-cream/55">{weather.text ? `${weather.text} · ` : ''}{WEATHER_PLACE.name}</span>
+            </span>
+          ) : null}
           <span className="font-display text-[length:calc(var(--u)*4.6)] tabular-nums text-cream" data-testid="tv-clock">{time}</span>
         </div>
       </header>
