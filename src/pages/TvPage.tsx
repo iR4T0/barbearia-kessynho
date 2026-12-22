@@ -739,6 +739,19 @@ function TvTicker({ data }: { data: PublicQueue }) {
     items.push({ key: 'hoje', label: 'Horário', body: <span>{st.text}</span> });
   }
   if (data.info?.instagram) items.push({ key: 'ig', label: 'Instagram', body: <span>Siga <strong className="font-display text-cream">@{data.info.instagram}</strong></span> });
+  if (data.info?.google_review)
+    items.push({
+      key: 'review',
+      label: 'Gostou do corte?',
+      body: (
+        <span className="flex items-center gap-[1.5vw]">
+          <span className="shrink-0 rounded-[calc(var(--u)*0.8)] bg-white p-[calc(var(--u)*0.5)]">
+            <QrCode value={data.info.google_review} title="QR Code para avaliar no Google" className="block size-[calc(var(--u)*7)]" />
+          </span>
+          <span>Avalie a gente no Google</span>
+        </span>
+      ),
+    });
   if (data.info?.whatsapp) items.push({ key: 'wa', label: 'WhatsApp', body: <span className="tabular-nums">{formatStoredPhone(data.info.whatsapp)}</span> });
 
   const [i, setI] = useState(0);

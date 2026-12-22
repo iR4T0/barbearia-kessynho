@@ -76,6 +76,8 @@ export interface PublicQueue {
     whatsapp: string | null;
     instagram: string | null;
     hours_note: string | null;
+    /** Link para avaliar a barbearia no Google. */
+    google_review?: string | null;
   };
   /** Regras da retirada pelo celular (ajustes do barbeiro). */
   online?: {
@@ -103,6 +105,7 @@ export interface AdminSettings {
   hours_note: string | null;
   tv_youtube?: string | null;
   youtube_api_key?: string | null;
+  google_review_url?: string | null;
   services?: Service[];
   /** Código que a TV pede para pesquisar música pelo controle. */
   tv_code?: string;

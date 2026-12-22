@@ -132,6 +132,7 @@ interface Form {
   instagram: string;
   tv_youtube: string;
   youtube_api_key: string;
+  google_review_url: string;
   services: { id?: string; name: string; price: string }[];
 }
 
@@ -160,6 +161,7 @@ export function SettingsDialog({ open, shopId, onClose, onSaved }: { open: boole
           instagram: s.instagram ?? '',
           tv_youtube: s.tv_youtube ?? '',
           youtube_api_key: s.youtube_api_key ?? '',
+          google_review_url: s.google_review_url ?? '',
           services: (s.services ?? []).map((x) => ({ id: x.id, name: x.name, price: x.price_cents != null ? formatPrice(x.price_cents).replace('R$ ', '') : '' })),
         }),
       )
@@ -311,6 +313,9 @@ export function SettingsDialog({ open, shopId, onClose, onSaved }: { open: boole
 
           <div hidden={section !== 'pagina'} className="min-h-[22rem] space-y-5">
             <HoursEditor note={form.hours_note} onChange={(t) => set('hours_note', t)} />
+            <Field label="Link de avaliação do Google" htmlFor="set-review" hint="Aparece para o cliente depois do corte e na TV. Pegue em Perfil da Empresa > Pedir avaliações, ou cole o link da barbearia no Google Maps.">
+              <input id="set-review" inputMode="url" className={inputClass} value={form.google_review_url} placeholder="https://g.page/r/..." onChange={(e) => set('google_review_url', e.target.value.trim())} />
+            </Field>
             <Field label="Endereço" htmlFor="set-address" hint="Abre no mapa quando o cliente toca.">
               <input id="set-address" className={inputClass} value={form.address} maxLength={160} placeholder="Rua, número, bairro, cidade" onChange={(e) => set('address', e.target.value)} />
             </Field>

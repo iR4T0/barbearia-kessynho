@@ -791,7 +791,16 @@ try {
       await d2.getByRole('switch', { name: 'Quarta aberto' }).click();
       await d2.getByLabel('Quarta abre').waitFor();
       eq(await d2.getByRole('switch', { name: 'Quarta aberto' }).getAttribute('aria-checked'), 'true', 'quarta aberta');
-      await admin.keyboard.press('Escape');
+      await d2.getByRole('switch', { name: 'Quarta aberto' }).click(); // volta a fechar
+      // Link de avaliação do Google: link errado é recusado; o certo vai para o letreiro da TV
+      await d2.getByLabel('Link de avaliação do Google').fill('https://exemplo.com/avaliar');
+      await d2.getByRole('button', { name: 'Salvar ajustes' }).click();
+      await d2.getByText('Esse link não é do Google', { exact: false }).waitFor();
+      await d2.getByLabel('Link de avaliação do Google').fill('https://g.page/r/teste123/review');
+      await d2.getByRole('button', { name: 'Salvar ajustes' }).click();
+      await d2.waitFor({ state: 'detached' });
+      await TV.getByTestId('tv-ticker').getByText('Gostou do corte?').waitFor({ timeout: 60000 });
+      await shot(TV, '67-tv-avaliacao-google');
       await admin.setViewportSize(vp);
     }
     await p.getByRole('button', { name: 'Pegar minha senha' }).click();

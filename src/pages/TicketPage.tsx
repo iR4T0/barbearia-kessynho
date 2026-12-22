@@ -8,7 +8,7 @@ import { NoticeBanner } from "../components/NoticeBanner";
 import { useToast } from "../components/Toast";
 import { Card, ErrorBox } from "../components/ui";
 import { useLiveData } from "../hooks/useLiveData";
-import { getTicketByToken, withdrawTicket } from "../lib/api";
+import { getPublicQueue, getTicketByToken, withdrawTicket } from "../lib/api";
 import { createAudio, playChime } from "../lib/chime";
 import { friendlyMessage } from "../lib/errors";
 import { etaClock, formatTicketNumber, formatWait } from "../lib/format";
@@ -171,6 +171,21 @@ export function TicketPage({ token }: { token: string }) {
     }
     if (soundOn) [0, 1200].forEach((ms) => window.setTimeout(() => playChime(audioRef.current), ms));
   }, [timeToGo, soundOn]);
+
+  // Depois do corte: link para avaliar a barbearia no Google (se o barbeiro colocou nos Ajustes).
+  const [reviewUrl, setReviewUrl] = useState<string | null>(null);
+  const isDone = view?.ticket.status === "done";
+  const shopSlug = view?.shop.slug;
+  useEffect(() => {
+    if (!isDone || !shopSlug) return;
+    let alive = true;
+    getPublicQueue(shopSlug)
+      .then((r) => alive && r.found && setReviewUrl(r.info?.google_review ?? null))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [isDone, shopSlug]);
 
   function pickTravel(min: number | null) {
     setTravel(min);
@@ -364,6 +379,28 @@ export function TicketPage({ token }: { token: string }) {
             </div>
           </section>
         )
+      ) : null}
+
+      {ticket.status === "done" && reviewUrl ? (
+        <section className="rounded-2xl bg-graphite-700 px-5 py-5 text-center" data-testid="google-review">
+          <p className="flex justify-center gap-1 text-gold-400" aria-hidden="true">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <svg key={i} viewBox="0 0 24 24" className="size-6" fill="currentColor">
+                <path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.5L12 17.3l-5.9 3.2 1.3-6.5-4.9-4.6 6.6-.8z" />
+              </svg>
+            ))}
+          </p>
+          <p className="mt-2 font-display text-xl text-cream">Curtiu o corte?</p>
+          <p className="mt-1 text-[15px] text-cream/70">Deixe sua avaliação no Google. Leva 10 segundos e ajuda muito a barbearia.</p>
+          <a
+            href={reviewUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-gold-500 px-4 font-semibold text-white hover:bg-gold-600"
+          >
+            Avaliar no Google
+          </a>
+        </section>
       ) : null}
 
       {queue.state === "paused" && !finished ? (

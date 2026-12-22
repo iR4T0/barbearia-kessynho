@@ -390,4 +390,14 @@ select t.raises('painel: acao invalida', format($$select public.admin_advance(%L
 :as_anon
 select t.raises('anon nao chama admin_advance', format($$select public.admin_advance(%L)$$, :'shop_a'), 'permission denied');
 
+\echo '--- Avaliacao no Google (0021) ---'
+:as_a
+select t.raises('link que nao e do Google', format($$select public.admin_save_settings(%L, public.admin_get_settings(%L) || '{"google_review_url":"https://exemplo.com/x"}'::jsonb)$$, :'shop_a', :'shop_a'), 'INVALID_REVIEW_URL');
+select public.admin_save_settings(:'shop_a', public.admin_get_settings(:'shop_a') || '{"google_review_url":"https://g.page/r/abc123/review"}'::jsonb) as gs \gset
+select t.eq('ajustes guardam o link', (:'gs'::jsonb)->>'google_review_url', 'https://g.page/r/abc123/review');
+select public.admin_save_settings(:'shop_a', (public.admin_get_settings(:'shop_a') - 'google_review_url') || '{"instagram":"outro"}'::jsonb) as gs2 \gset
+select t.eq('salvar sem o campo mantem o link', (:'gs2'::jsonb)->>'google_review_url', 'https://g.page/r/abc123/review');
+:as_anon
+select t.eq('pagina publica mostra o link', public.get_public_queue('barbearia-a')->'info'->>'google_review', 'https://g.page/r/abc123/review');
+
 \echo 'MELHORIAS: TODOS OS TESTES PASSARAM'
