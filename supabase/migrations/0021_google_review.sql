@@ -30,7 +30,7 @@ begin
   perform public._admin_save_settings_v14(p_shop, p_settings);
   if v_url is not null and (
        char_length(v_url) > 300
-       or v_url !~* '^https?://([a-z0-9-]+\.)*(google\.[a-z.]+|g\.page|goo\.gl|g\.co)(/|$)') then
+       or v_url !~* '^https?://([a-z0-9-]+\.)*(google\.[a-z.]+|share\.google|g\.page|goo\.gl|g\.co)(/|$)') then
     raise exception 'INVALID_REVIEW_URL';
   end if;
   if p_settings ? 'google_review_url' then
