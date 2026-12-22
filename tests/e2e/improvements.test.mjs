@@ -331,6 +331,7 @@ try {
     const dlg = admin.getByRole('dialog');
     await dlg.getByLabel('Limite de senhas pelo celular por dia').waitFor();
     await dlg.getByLabel('Limite de senhas pelo celular por dia').fill('2');
+    await dlg.getByRole('tab', { name: 'Página' }).click();
     await dlg.getByLabel('Endereço').fill('Rua das Flores, 10 - Centro');
     await shot(admin, '28-admin-ajustes');
     await dlg.getByRole('button', { name: 'Salvar ajustes' }).click();
@@ -369,6 +370,7 @@ try {
   await step('Música na TV: link do YouTube nos Ajustes aparece na TV; link errado mostra aviso', async () => {
     await menuTo(admin, 'Ajustes');
     const dlg = admin.getByRole('dialog');
+    await dlg.getByRole('tab', { name: 'TV' }).click();
     await dlg.getByLabel('Música de fundo (link do YouTube)').waitFor();
     await dlg.getByLabel('Música de fundo (link do YouTube)').fill('https://exemplo.com/musica');
     await dlg.getByRole('button', { name: 'Salvar ajustes' }).click();
@@ -407,6 +409,7 @@ try {
     const dlg = admin.getByRole('dialog');
     // Espera os Ajustes carregarem (senão o valor salvo volta por cima do que foi digitado)
     await admin.waitForFunction((el) => el.value === '2', await dlg.getByLabel('Limite de senhas pelo celular por dia').elementHandle(), RT);
+    await dlg.getByRole('tab', { name: 'TV' }).click();
     await dlg.getByLabel('Chave do YouTube (para pesquisar músicas)').fill('AIzaSyA-1234567890abcdefghijklmnopqrstu');
     await dlg.getByLabel('Música de fundo (link do YouTube)').fill('');
     await dlg.getByRole('button', { name: 'Salvar ajustes' }).click();
@@ -743,6 +746,7 @@ try {
     const limite = dlg.getByLabel('Limite de senhas pelo celular por dia');
     await admin.waitForFunction((el) => el.value === '2', await limite.elementHandle(), RT);
     await limite.fill('');
+    await dlg.getByRole('tab', { name: 'Preços' }).click();
     await dlg.getByRole('button', { name: 'Adicionar serviço' }).click();
     await dlg.getByLabel('Serviço 1', { exact: true }).fill('Corte');
     await dlg.getByLabel('Preço do serviço 1').fill('35');
@@ -764,6 +768,23 @@ try {
     await p.getByTestId('price-list').getByText('R$ 50').waitFor(RT);
     await p.getByTestId('price-list').scrollIntoViewIfNeeded();
     await shot(p, '40-cliente-precos');
+    {
+      // Prints dos Ajustes no celular, aba por aba
+      const vp = admin.viewportSize();
+      await admin.setViewportSize({ width: 390, height: 844 });
+      await menuTo(admin, 'Ajustes');
+      const d2 = admin.getByRole('dialog');
+      await d2.getByLabel('Limite de senhas pelo celular por dia').waitFor();
+      for (const [t, f] of [['Fila', '42a-ajustes-fila'], ['Preços', '42b-ajustes-precos'], ['Página', '42c-ajustes-pagina'], ['TV', '42d-ajustes-tv']]) {
+        await d2.getByRole('tab', { name: t }).click();
+        await admin.waitForTimeout(150);
+        await admin.screenshot({ path: `${OUT}/${f}.png` });
+      }
+      await d2.getByRole('tab', { name: 'Página' }).click();
+      await d2.getByTestId('hours-preview').waitFor();
+      await admin.keyboard.press('Escape');
+      await admin.setViewportSize(vp);
+    }
     await p.getByRole('button', { name: 'Pegar minha senha' }).click();
     await p.getByLabel('Seu nome').fill('Cliente Corte');
     await p.getByRole('radio', { name: /Corte \+ barba/ }).click();

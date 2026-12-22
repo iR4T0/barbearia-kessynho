@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { DAY_NAMES, fmtDay, parseHours, WEEK_ORDER } from '../../lib/hours';
 import { adminGetSettings, adminSaveServices, adminSaveSettings } from '../../lib/api';
 import { friendlyMessage } from '../../lib/errors';
 import { formatPrice, formatStoredPhone, maskPhone, parsePrice } from '../../lib/format';
@@ -7,14 +8,58 @@ import { Modal } from '../Modal';
 import { ErrorBox, Field, inputClass } from '../ui';
 
 const DAYS = [
-  { d: 0, label: 'Dom' },
   { d: 1, label: 'Seg' },
   { d: 2, label: 'Ter' },
   { d: 3, label: 'Qua' },
   { d: 4, label: 'Qui' },
   { d: 5, label: 'Sex' },
   { d: 6, label: 'Sáb' },
+  { d: 0, label: 'Dom' },
 ];
+
+type Section = 'fila' | 'precos' | 'pagina' | 'tv';
+const SECTIONS: { id: Section; label: string }[] = [
+  { id: 'fila', label: 'Fila' },
+  { id: 'precos', label: 'Preços' },
+  { id: 'pagina', label: 'Página' },
+  { id: 'tv', label: 'TV' },
+];
+
+/** Linha curta: nome à esquerda, campo pequeno à direita. */
+function Row({ label, hint, htmlFor, children }: { label: string; hint?: string; htmlFor: string; aria?: string; children: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3 py-3">
+      <div className="min-w-0">
+        <label htmlFor={htmlFor} className="block text-[15px] font-semibold text-cream">
+          {label}
+        </label>
+        {hint ? <p className="text-xs text-cream/50">{hint}</p> : null}
+      </div>
+      <div className="shrink-0">{children}</div>
+    </div>
+  );
+}
+
+/** Mostra como o horário vai aparecer para o cliente (ou avisa se não deu para entender). */
+function HoursPreview({ note }: { note: string }) {
+  const week = parseHours(note);
+  if (!week) {
+    return <p className="rounded-xl bg-warn/10 px-3 py-2 text-xs text-amber-100">Não entendi esse horário. Ele vai aparecer do jeito que está escrito.</p>;
+  }
+  return (
+    <div className="rounded-xl bg-white/[0.04] px-3 py-2" data-testid="hours-preview">
+      <p className="text-xs font-semibold text-cream/50">Como o cliente vê</p>
+      <ul className="mt-1 grid grid-cols-2 gap-x-4 text-[13px]">
+        {WEEK_ORDER.map((d) => (
+          <li key={d} className="flex justify-between gap-2 py-0.5">
+            <span className="text-cream/60">{DAY_NAMES[d]}</span>
+            <span className={week[d] === 'closed' ? 'text-cream/40' : 'text-cream'}>{fmtDay(week[d])}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 interface Form {
   weekdays: number[];
@@ -35,11 +80,13 @@ export function SettingsDialog({ open, shopId, onClose, onSaved }: { open: boole
   const [form, setForm] = useState<Form | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [section, setSection] = useState<Section>('fila');
 
   useEffect(() => {
     if (!open) return;
     setForm(null);
     setError(null);
+    setSection('fila');
     adminGetSettings(shopId)
       .then((s) =>
         setForm({
@@ -68,6 +115,7 @@ export function SettingsDialog({ open, shopId, onClose, onSaved }: { open: boole
       .filter((x) => x.name.trim() || x.price.trim())
       .map((x) => ({ id: x.id, name: x.name.trim(), price_cents: parsePrice(x.price), minutes: null }));
     const bad = items.find((x) => x.price_cents !== null && Number.isNaN(x.price_cents));
+    if (bad) setSection('precos');
     if (bad) return setError(`Preço inválido em "${bad.name || 'serviço'}". Use só números, ex.: 35 ou 35,50.`);
     if (items.some((x) => x.name.length < 2)) return setError('Cada serviço precisa de um nome.');
     setBusy(true);
@@ -90,18 +138,33 @@ export function SettingsDialog({ open, shopId, onClose, onSaved }: { open: boole
       {!form ? (
         error ? <ErrorBox message={error} /> : <p className="py-6 text-center text-cream/60">Carregando…</p>
       ) : (
-        <form onSubmit={submit} className="space-y-6">
-          <section className="space-y-4">
-            <h3 className="font-bold text-cream">Fila por senha</h3>
+        <form onSubmit={submit}>
+          {/* Um assunto por vez */}
+          <div role="tablist" aria-label="Partes dos ajustes" className="-mx-5 -mt-1 mb-5 flex border-b border-white/10 px-5">
+            {SECTIONS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={section === t.id}
+                onClick={() => setSection(t.id)}
+                className={`-mb-px flex-1 border-b-2 py-2.5 text-sm font-semibold ${section === t.id ? 'border-gold-500 text-cream' : 'border-transparent text-cream/50'}`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          <div hidden={section !== 'fila'} className="min-h-[22rem] space-y-6">
             <fieldset>
-              <legend className="text-sm font-semibold text-cream">Dias em que a fila funciona</legend>
-              <div className="mt-2 grid grid-cols-7 gap-1.5">
+              <legend className="text-sm font-semibold text-cream">Dias com senha pelo celular</legend>
+              <div className="mt-2 grid grid-cols-7 gap-1">
                 {DAYS.map(({ d, label }) => {
                   const on = form.weekdays.includes(d);
                   return (
                     <label
                       key={d}
-                      className={`flex min-h-11 cursor-pointer items-center justify-center rounded-lg text-sm font-semibold ${on ? 'bg-gold-500 text-white' : 'bg-white/5 text-cream/70'}`}
+                      className={`flex min-h-11 cursor-pointer items-center justify-center rounded-lg text-[13px] font-semibold ${on ? 'bg-gold-500 text-white' : 'bg-white/5 text-cream/60'}`}
                     >
                       <input
                         type="checkbox"
@@ -114,34 +177,42 @@ export function SettingsDialog({ open, shopId, onClose, onSaved }: { open: boole
                   );
                 })}
               </div>
+              <p className="mt-1.5 text-xs text-cream/55">Nos outros dias é por ordem de chegada.</p>
             </fieldset>
-            <Field label="Limite de senhas pelo celular por dia" htmlFor="set-limit" hint="Em branco = sem limite. Você sempre pode adicionar cliente no balcão.">
-              <input
-                id="set-limit"
-                inputMode="numeric"
-                className={inputClass}
-                value={form.daily_limit}
-                placeholder="Sem limite"
-                onChange={(e) => set('daily_limit', e.target.value.replace(/\D/g, '').slice(0, 3))}
-              />
-            </Field>
-            <Field label="Parar de pegar senha pelo celular às" htmlFor="set-until" hint="Em branco = até você encerrar o expediente.">
-              <input id="set-until" type="time" className={inputClass} value={form.online_until} onChange={(e) => set('online_until', e.target.value)} />
-            </Field>
-            <Field label="Tempo médio de um corte (minutos)" htmlFor="set-minutes" hint="Usado na espera estimada até o sistema aprender com os cortes do dia.">
-              <input
-                id="set-minutes"
-                inputMode="numeric"
-                className={inputClass}
-                value={form.default_service_minutes}
-                onChange={(e) => set('default_service_minutes', e.target.value.replace(/\D/g, '').slice(0, 3))}
-              />
-            </Field>
-          </section>
 
-          <section className="space-y-3 border-t border-white/10 pt-5" aria-label="Serviços e preços">
-            <h3 className="font-bold text-cream">Serviços e preços</h3>
-            <p className="text-sm text-cream/60">Aparecem na página do cliente, e ele escolhe o serviço ao pegar a senha.</p>
+            <div className="divide-y divide-white/8 border-y border-white/8">
+              <Row label="Senhas pelo celular por dia" htmlFor="set-limit" aria="Limite de senhas pelo celular por dia" hint="Vazio = sem limite">
+                <input
+                  id="set-limit"
+                  aria-label="Limite de senhas pelo celular por dia"
+                  inputMode="numeric"
+                  className={`${inputClass} !w-28 text-center`}
+                  value={form.daily_limit}
+                  placeholder="Sem limite"
+                  onChange={(e) => set('daily_limit', e.target.value.replace(/\D/g, '').slice(0, 3))}
+                />
+              </Row>
+              <Row label="Senha pelo celular até" htmlFor="set-until" hint="Vazio = até encerrar">
+                <input id="set-until" type="time" className={`${inputClass} !w-32 text-center`} value={form.online_until} onChange={(e) => set('online_until', e.target.value)} />
+              </Row>
+              <Row label="Tempo de um corte" htmlFor="set-minutes" hint="Depois o sistema aprende sozinho">
+                <div className="relative w-28">
+                  <input
+                    id="set-minutes"
+                    inputMode="numeric"
+                    className={`${inputClass} pr-12 text-center`}
+                    value={form.default_service_minutes}
+                    onChange={(e) => set('default_service_minutes', e.target.value.replace(/\D/g, '').slice(0, 3))}
+                  />
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-cream/45">min</span>
+                </div>
+              </Row>
+            </div>
+          </div>
+
+          <div hidden={section !== 'precos'} className="min-h-[22rem] space-y-3" aria-label="Serviços e preços">
+            <p className="text-sm text-cream/60">Aparecem na página e na TV. O cliente escolhe o serviço ao pegar a senha.</p>
+            {form.services.length === 0 ? <p className="rounded-xl bg-white/[0.04] px-4 py-5 text-center text-sm text-cream/55">Nenhum serviço ainda.</p> : null}
             {form.services.map((sv, i) => (
               <div key={sv.id ?? `novo-${i}`} className="flex items-center gap-2">
                 <input
@@ -152,12 +223,12 @@ export function SettingsDialog({ open, shopId, onClose, onSaved }: { open: boole
                   placeholder="Ex.: Corte"
                   onChange={(e) => set('services', form.services.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
                 />
-                <div className="relative w-32 shrink-0">
+                <div className="relative w-28 shrink-0">
                   <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-cream/50">R$</span>
                   <input
                     aria-label={`Preço do serviço ${i + 1}`}
                     inputMode="decimal"
-                    className={`${inputClass} pl-9`}
+                    className={`${inputClass} pl-10`}
                     value={sv.price}
                     placeholder="35"
                     onChange={(e) => set('services', form.services.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))}
@@ -166,49 +237,49 @@ export function SettingsDialog({ open, shopId, onClose, onSaved }: { open: boole
                 <button
                   type="button"
                   aria-label={`Tirar serviço ${i + 1}`}
-                  className="grid size-11 shrink-0 place-items-center rounded-xl text-xl text-cream/55 hover:bg-white/5 hover:text-cream"
+                  className="grid size-10 shrink-0 place-items-center rounded-xl text-xl text-cream/45 hover:bg-white/5 hover:text-cream"
                   onClick={() => set('services', form.services.filter((_, j) => j !== i))}
                 >
                   ×
                 </button>
               </div>
             ))}
-            <Button variant="dark" size="sm" disabled={form.services.length >= 30} onClick={() => set('services', [...form.services, { name: '', price: '' }])}>
+            <Button variant="dark" full disabled={form.services.length >= 30} onClick={() => set('services', [...form.services, { name: '', price: '' }])}>
               Adicionar serviço
             </Button>
-          </section>
+          </div>
 
-          <section className="space-y-4 border-t border-white/10 pt-5">
-            <h3 className="font-bold text-cream">Informações da página</h3>
-            <Field label="Horário de funcionamento" htmlFor="set-hours" hint="Separe por ponto. Ex.: Seg a sáb, das 8h às 19h. Dom, das 8h às 12h.">
+          <div hidden={section !== 'pagina'} className="min-h-[22rem] space-y-5">
+            <Field label="Horário de funcionamento" htmlFor="set-hours" hint="Ex.: Seg a sáb, das 8h às 19h. Dom, das 8h às 12h. Fechado às quartas.">
               <input id="set-hours" className={inputClass} value={form.hours_note} maxLength={120} onChange={(e) => set('hours_note', e.target.value)} />
             </Field>
+            {form.hours_note.trim() ? <HoursPreview note={form.hours_note} /> : null}
             <Field label="Endereço" htmlFor="set-address" hint="Abre no mapa quando o cliente toca.">
               <input id="set-address" className={inputClass} value={form.address} maxLength={160} placeholder="Rua, número, bairro, cidade" onChange={(e) => set('address', e.target.value)} />
             </Field>
-            <Field label="WhatsApp" htmlFor="set-whatsapp">
-              <input
-                id="set-whatsapp"
-                type="tel"
-                inputMode="tel"
-                className={inputClass}
-                value={form.whatsapp}
-                placeholder="(28) 99999-0000"
-                onChange={(e) => set('whatsapp', maskPhone(e.target.value))}
-              />
-            </Field>
-            <Field label="Instagram" htmlFor="set-instagram">
-              <input id="set-instagram" className={inputClass} value={form.instagram} placeholder="kessynho07" onChange={(e) => set('instagram', e.target.value.trim())} />
-            </Field>
-          </section>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="WhatsApp" htmlFor="set-whatsapp">
+                <input
+                  id="set-whatsapp"
+                  type="tel"
+                  inputMode="tel"
+                  className={inputClass}
+                  value={form.whatsapp}
+                  placeholder="(28) 99999-0000"
+                  onChange={(e) => set('whatsapp', maskPhone(e.target.value))}
+                />
+              </Field>
+              <Field label="Instagram" htmlFor="set-instagram">
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-cream/45">@</span>
+                  <input id="set-instagram" className={`${inputClass} pl-8`} value={form.instagram} placeholder="kessynho07" onChange={(e) => set('instagram', e.target.value.trim().replace(/^@/, ''))} />
+                </div>
+              </Field>
+            </div>
+          </div>
 
-          <section className="space-y-4 border-t border-white/10 pt-5">
-            <h3 className="font-bold text-cream">Tela da TV</h3>
-            <Field
-              label="Música de fundo (link do YouTube)"
-              htmlFor="set-youtube"
-              hint="Toca quando a fila de músicas do painel está vazia. Cole o link de uma playlist ou de um vídeo. Em branco = sem música."
-            >
+          <div hidden={section !== 'tv'} className="min-h-[22rem] space-y-5">
+            <Field label="Música de fundo (link do YouTube)" htmlFor="set-youtube" hint="Toca quando a fila de músicas está vazia. Playlist ou vídeo. Vazio = sem música.">
               <input
                 id="set-youtube"
                 inputMode="url"
@@ -218,7 +289,7 @@ export function SettingsDialog({ open, shopId, onClose, onSaved }: { open: boole
                 onChange={(e) => set('tv_youtube', e.target.value)}
               />
             </Field>
-            <Field label="Chave do YouTube (para pesquisar músicas)" htmlFor="set-ytkey">
+            <Field label="Chave do YouTube (para pesquisar músicas)" htmlFor="set-ytkey" hint={form.youtube_api_key ? 'Chave colocada. A pesquisa de músicas está liberada.' : undefined}>
               <input
                 id="set-ytkey"
                 className={`${inputClass} font-mono text-sm`}
@@ -229,34 +300,34 @@ export function SettingsDialog({ open, shopId, onClose, onSaved }: { open: boole
                 onChange={(e) => set('youtube_api_key', e.target.value.trim())}
               />
             </Field>
-            <details className="rounded-xl bg-white/5 p-3 text-sm text-cream/75">
-              <summary className="cursor-pointer font-semibold text-cream">Como pegar a chave (grátis, 5 minutos)</summary>
-              <ol className="mt-2 list-decimal space-y-1.5 pl-5">
-                <li>
-                  Abra{' '}
-                  <a className="text-gold-300 underline" href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noreferrer">
-                    esta página do Google
-                  </a>{' '}
-                  e entre com sua conta do Gmail.
-                </li>
-                <li>Se pedir, crie um projeto (qualquer nome, ex.: Barbearia).</li>
-                <li>Toque em <strong>Ativar</strong> (YouTube Data API v3).</li>
-                <li>
-                  Vá em <strong>Credenciais</strong>, toque em <strong>Criar credenciais</strong> e depois em <strong>Chave de API</strong>.
-                </li>
-                <li>Copie a chave (começa com AIza) e cole aqui. Depois toque em Salvar ajustes.</li>
-              </ol>
-              <p className="mt-2 text-xs text-cream/55">Dá umas 100 pesquisas por dia sem pagar nada. Colar link funciona sem chave.</p>
-            </details>
-          </section>
+            {!form.youtube_api_key ? (
+              <details className="rounded-xl bg-white/5 p-3 text-sm text-cream/75">
+                <summary className="cursor-pointer font-semibold text-cream">Como pegar a chave (grátis, 5 minutos)</summary>
+                <ol className="mt-2 list-decimal space-y-1.5 pl-5">
+                  <li>
+                    Abra{' '}
+                    <a className="text-gold-300 underline" href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noreferrer">
+                      esta página do Google
+                    </a>{' '}
+                    e entre com sua conta do Gmail.
+                  </li>
+                  <li>Se pedir, crie um projeto (qualquer nome, ex.: Barbearia).</li>
+                  <li>Toque em <strong>Ativar</strong> (YouTube Data API v3).</li>
+                  <li>
+                    Vá em <strong>Credenciais</strong>, toque em <strong>Criar credenciais</strong> e depois em <strong>Chave de API</strong>.
+                  </li>
+                  <li>Copie a chave (começa com AIza) e cole aqui. Depois toque em Salvar ajustes.</li>
+                </ol>
+                <p className="mt-2 text-xs text-cream/55">Dá umas 100 pesquisas por dia sem pagar nada. Colar link funciona sem chave.</p>
+              </details>
+            ) : null}
+          </div>
 
-          {error ? <ErrorBox message={error} /> : null}
-          <div className="flex flex-col gap-2">
+          {/* Salvar sempre à vista */}
+          <div className="sticky bottom-0 -mx-5 -mb-5 mt-6 space-y-2 border-t border-white/10 bg-graphite-800 px-5 pb-5 pt-4">
+            {error ? <ErrorBox message={error} /> : null}
             <Button type="submit" size="lg" full loading={busy}>
               Salvar ajustes
-            </Button>
-            <Button variant="ghost" full disabled={busy} onClick={onClose}>
-              Cancelar
             </Button>
           </div>
         </form>
