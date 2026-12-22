@@ -94,7 +94,7 @@ const WEEKDAYS_PLURAL = ['aos domingos', 'às segundas', 'às terças', 'às qua
 /** [6] -> "aos sábados"; [5, 6] -> "às sextas e aos sábados" */
 export function weekdaysText(weekdays: number[]): string {
   const names = [...weekdays]
-    .sort((a, b) => a - b)
+    .sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)) // semana começa na segunda
     .map((d) => WEEKDAYS_PLURAL[d])
     .filter((x): x is string => Boolean(x));
   if (names.length === 0) return 'em dias a definir';

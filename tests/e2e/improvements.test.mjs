@@ -153,7 +153,9 @@ try {
     await p.getByRole('heading', { name: 'Horário' }).waitFor();
     eq(await p.getByRole('link', { name: /WhatsApp/ }).getAttribute('href'), 'https://wa.me/5528999990000', 'link do WhatsApp');
     eq(await p.getByRole('link', { name: '@barbeariateste' }).getAttribute('href'), 'https://instagram.com/barbeariateste', 'link do Instagram');
-    if (!(await text(p)).includes('Dom, das 8h às 12h')) throw new Error('falta o horário');
+    const horas = await p.getByTestId('hours').innerText();
+    if (!horas.includes('Domingo') || !horas.includes('8h às 12h') || !horas.includes('Fechado')) throw new Error(`horário não entendido: ${horas}`);
+    await p.getByTestId('open-now').waitFor();
     await p.screenshot({ path: `${OUT}/20-landing-celular.png`, fullPage: true });
     await p.getByRole('button', { name: 'Pegar minha senha' }).click();
     await p.getByRole('dialog').getByLabel('Seu nome').waitFor();

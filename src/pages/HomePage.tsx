@@ -8,6 +8,7 @@ import { ErrorBox } from '../components/ui';
 import { useLiveData } from '../hooks/useLiveData';
 import { NoticeBanner } from '../components/NoticeBanner';
 import { getPublicQueue, getTicketByToken } from '../lib/api';
+import { DAY_NAMES, fmtDay, fmtTime, nextQueueDay, nowIn, openNow, parseHours, WEEK_ORDER } from '../lib/hours';
 import { formatPrice, formatTicketNumber, formatWait, pluralize, weekdaysText } from '../lib/format';
 import { isActiveStatus, STATUS_LABEL } from '../lib/queueLogic';
 import { Link, navigate } from '../lib/router';
@@ -19,7 +20,7 @@ const STATE_LABEL: Record<QueueState, { label: string; dot: string }> = {
   paused: { label: 'Fila pausada', dot: 'bg-warn' },
   not_started: { label: 'Fila ainda não aberta', dot: 'bg-cream/40' },
   ended: { label: 'Expediente encerrado', dot: 'bg-cream/40' },
-  closed_day: { label: 'Fechado hoje', dot: 'bg-cream/40' },
+  closed_day: { label: 'Sem senha hoje', dot: 'bg-cream/40' },
 };
 
 function stateHelp(data: PublicQueue): string {
@@ -125,6 +126,12 @@ export function HomePage({ slug }: { slug: string }) {
           ? null
           : stateHelp(data);
 
+  const week = parseHours(info?.hours_note);
+  const now = nowIn('America/Sao_Paulo');
+  const status = week ? openNow(week, now) : null;
+  const todayHours = week ? (week[now.day] ?? null) : null;
+  const nextDay = nextQueueDay(data.operating_weekdays, now.day);
+
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pb-6">
       <SiteHeader
@@ -170,7 +177,21 @@ export function HomePage({ slug }: { slug: string }) {
         </div>
       </section>
 
-      {note ? <p className="mt-5 text-center text-[15px] leading-relaxed text-cream/70">{note}</p> : null}
+      {data.state === 'closed_day' && !onlineClosed ? (
+        <div className="mt-5 rounded-2xl bg-graphite-700 px-5 py-4 text-center" data-testid="closed-day">
+          <p className="font-semibold text-cream">Hoje não tem senha pelo celular</p>
+          <p className="mt-1 text-[15px] leading-relaxed text-cream/70">
+            {todayHours && todayHours !== 'closed'
+              ? `A barbearia atende hoje das ${fmtTime(todayHours.open)} às ${fmtTime(todayHours.close)}, por ordem de chegada.`
+              : todayHours === 'closed'
+                ? 'A barbearia está fechada hoje.'
+                : 'Hoje o atendimento é por ordem de chegada.'}
+            {nextDay ? ` A próxima fila com senha é ${nextDay === 'amanhã' ? 'amanhã' : `no ${nextDay}`}.` : ''}
+          </p>
+        </div>
+      ) : note ? (
+        <p className="mt-5 text-center text-[15px] leading-relaxed text-cream/70">{note}</p>
+      ) : null}
 
       {activeTicket ? (
         <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl bg-graphite-700 p-4">
@@ -194,23 +215,26 @@ export function HomePage({ slug }: { slug: string }) {
         <Button size="lg" full disabled={!canTake} onClick={() => setShowForm(true)}>
           Pegar minha senha
         </Button>
+        {data.state === 'closed_day' && !activeTicket ? null : (
         <Button
           size="lg"
           full
           variant="outline"
           onClick={() => {
             if (activeTicket) navigate(`/senha/${activeTicket.token}`);
-            else document.getElementById('fila')?.scrollIntoView({ block: 'start' });
+            else (document.getElementById('fila') ?? document.querySelector('[data-testid="hours"]'))?.scrollIntoView({ block: 'start' });
           }}
         >
           Acompanhar fila
         </Button>
+        )}
       </div>
 
       <div className="mt-6">
         <InstallHint />
       </div>
 
+      {data.state !== 'closed_day' ? (
       <section id="fila" className="mt-10 scroll-mt-6">
         <h2 className="text-xl font-bold text-cream">Fila ao vivo</h2>
         {queue && queue.next_numbers.length > 0 ? (
@@ -230,6 +254,7 @@ export function HomePage({ slug }: { slug: string }) {
           <p className="mt-2 text-[15px] text-cream/60">{queue ? 'Ninguém aguardando agora.' : 'A fila ainda não foi aberta hoje.'}</p>
         )}
       </section>
+      ) : null}
 
       {data.services && data.services.length > 0 ? (
         <section className="mt-10 border-t border-white/10 pt-8" data-testid="price-list">
@@ -245,9 +270,40 @@ export function HomePage({ slug }: { slug: string }) {
         </section>
       ) : null}
 
-      <section className="mt-10 border-t border-white/10 pt-8">
-        <h2 className="text-xl font-bold text-cream">Horário</h2>
-        {info?.hours_note ? (
+      <section className="mt-10 border-t border-white/10 pt-8" data-testid="hours">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h2 className="text-xl font-bold text-cream">Horário</h2>
+          {status ? (
+            <p className="flex items-center gap-1.5 text-sm font-semibold text-cream/80" data-testid="open-now">
+              <span className={`size-2 rounded-full ${status.open ? 'bg-ok' : 'bg-cream/35'}`} aria-hidden="true" />
+              {status.text}
+            </p>
+          ) : null}
+        </div>
+        {week ? (
+          <ul className="mt-4 text-[15px]">
+            {WEEK_ORDER.map((d) => {
+              const isToday = d === now.day;
+              const h = week[d] ?? null;
+              const senha = data.operating_weekdays.includes(d);
+              return (
+                <li
+                  key={d}
+                  className={`-mx-3 flex items-center gap-3 rounded-xl px-3 py-2.5 ${isToday ? 'bg-white/[0.06]' : ''}`}
+                  aria-current={isToday ? 'date' : undefined}
+                >
+                  <span className={`w-20 ${isToday ? 'font-semibold text-cream' : 'text-cream/70'}`}>{DAY_NAMES[d]}</span>
+                  <span className="flex-1">
+                    {senha && h !== 'closed' ? (
+                      <span className="rounded-full bg-gold-500/15 px-2 py-0.5 text-xs font-semibold text-gold-300">com senha</span>
+                    ) : null}
+                  </span>
+                  <span className={`tabular-nums ${h === 'closed' ? 'text-cream/40' : isToday ? 'font-semibold text-cream' : 'text-cream/85'}`}>{fmtDay(h)}</span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : info?.hours_note ? (
           <ul className="mt-3 space-y-1 text-[15px] text-cream/80">
             {info.hours_note
               .split('.')
@@ -258,9 +314,9 @@ export function HomePage({ slug }: { slug: string }) {
               ))}
           </ul>
         ) : null}
-        <p className="mt-3 text-sm text-cream/55">
-          Senha pelo celular {weekdaysText(data.operating_weekdays)}
-          {online?.until ? `, até as ${online.until}` : ''}.
+        <p className="mt-3 text-sm leading-relaxed text-cream/55">
+          {week ? 'Nos dias "com senha" você pega a senha pelo celular' : `Senha pelo celular ${weekdaysText(data.operating_weekdays)}`}
+          {online?.until ? `, até as ${online.until}` : ''}. {week ? 'Nos outros, é por ordem de chegada.' : ''}
         </p>
         {info?.address ? (
           <a

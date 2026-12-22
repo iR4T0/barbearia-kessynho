@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { parseHours, fmtDay, openNow, nextQueueDay } from '../../src/lib/hours.ts';
 import { shouldAnnounce, speechText } from '../../src/lib/announce.ts';
 import { formatWait } from '../../src/lib/format.ts';
 import { describeHistory } from '../../src/lib/queueLogic.ts';
@@ -64,4 +65,22 @@ test('sugestões do histórico: começo do texto ou de uma palavra, sem acento',
   assert.deepEqual(historyMatches('forro', list), ['Forró das antigas']);
   assert.deepEqual(historyMatches('cris', list), ['Zé Neto e Cristiano']);
   assert.deepEqual(historyMatches('x', list), []);
+});
+
+
+test('parseHours entende o horário escrito nos Ajustes', () => {
+  const w = parseHours('Seg, ter e qui a sáb, das 8h às 19h. Dom, das 8h às 12h. Fechado às quartas.');
+  assert.ok(w);
+  assert.equal(fmtDay(w[1]), '8h às 19h');
+  assert.equal(fmtDay(w[2]), '8h às 19h');
+  assert.equal(fmtDay(w[3]), 'Fechado');
+  assert.equal(fmtDay(w[4]), '8h às 19h');
+  assert.equal(fmtDay(w[6]), '8h às 19h');
+  assert.equal(fmtDay(w[0]), '8h às 12h');
+  assert.equal(parseHours('Atendo quando der'), null);
+  assert.equal(fmtDay(parseHours('Segunda a sexta 9:30 - 18h')![5]), '9h30 às 18h');
+  assert.equal(openNow(w, { day: 1, min: 600 }).text, 'Aberto agora, até as 19h');
+  assert.equal(openNow(w, { day: 2, min: 1200 }).text, 'Fechado agora, abre quinta às 8h');
+  assert.equal(nextQueueDay([6], 1), 'sábado');
+  assert.equal(nextQueueDay([6], 5), 'amanhã');
 });

@@ -66,15 +66,17 @@ try {
   await setTime('2027-01-13 10:00:00-03'); // quarta-feira
   admin = await newPage(desktop);
 
-  await step('Quarta-feira: página do cliente mostra "Fechado hoje" e bloqueia o botão', async () => {
+  await step('Quarta-feira: página do cliente mostra "Sem senha hoje" e bloqueia o botão', async () => {
     const p = await newPage(mobile);
     await p.goto(`${BASE}/`);
-    await p.getByText('Fechado hoje').waitFor();
+    await p.getByText('Sem senha hoje').waitFor();
     eq(await p.getByRole('button', { name: 'Pegar minha senha' }).isDisabled(), true, 'botão desabilitado');
     const r = await rpcFromPage(p, 'issue_ticket_online', { p_slug: 'barbearia-teste', p_name: 'Hacker', p_phone: null, p_request_id: crypto.randomUUID() });
     eq(r.status, 400, 'RPC direta recusada');
     if (!r.body.includes('NOT_OPERATING_DAY')) throw new Error(`motivo inesperado: ${r.body}`);
     await shot(p, '01-cliente-dia-fechado');
+    await p.getByTestId('closed-day').getByText('Hoje não tem senha pelo celular').waitFor();
+    await p.screenshot({ path: `${OUT}/01b-cliente-dia-fechado-inteira.png`, fullPage: true });
     await p.context().close();
   });
 
