@@ -9,7 +9,7 @@ import { useLiveData } from '../hooks/useLiveData';
 import { NoticeBanner } from '../components/NoticeBanner';
 import { getPublicQueue, getTicketByToken } from '../lib/api';
 import { DAY_NAMES, fmtDay, fmtTime, nextQueueDay, nowIn, openNow, parseHours, WEEK_ORDER } from '../lib/hours';
-import { formatPrice, formatTicketNumber, formatWait, pluralize, weekdaysText } from '../lib/format';
+import { etaClock, formatPrice, formatTicketNumber, formatWait, pluralize, weekdaysText } from '../lib/format';
 import { isActiveStatus, STATUS_LABEL } from '../lib/queueLogic';
 import { Link, navigate } from '../lib/router';
 import { clearTicketToken, loadTicketToken } from '../lib/storage';
@@ -170,6 +170,7 @@ export function HomePage({ slug }: { slug: string }) {
               ) : (
                 <>
                   Se pegar a senha agora, espera estimada: <strong className="text-gold-600">{formatWait(queue.estimated_wait_minutes)}</strong>
+                  <span className="text-[#5b6476]"> · lá pelas {etaClock(queue.estimated_wait_minutes)}</span>
                 </>
               )}
             </p>

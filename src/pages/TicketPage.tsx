@@ -11,7 +11,7 @@ import { useLiveData } from "../hooks/useLiveData";
 import { getTicketByToken, withdrawTicket } from "../lib/api";
 import { createAudio, playChime } from "../lib/chime";
 import { friendlyMessage } from "../lib/errors";
-import { formatTicketNumber, formatWait } from "../lib/format";
+import { etaClock, formatTicketNumber, formatWait } from "../lib/format";
 import {
   aheadText,
   getTrackerAlert,
@@ -71,6 +71,16 @@ export function TicketPage({ token }: { token: string }) {
 
   // Aviso com som: o toque no botão libera o áudio e mantém a tela acesa (com a tela apagada o navegador para).
   const [soundOn, setSoundOn] = useState(false);
+  // "Hora de sair": quantos minutos o cliente leva até a barbearia (guardado neste aparelho, por senha).
+  const travelKey = `travel-min:${token}`;
+  const [travel, setTravel] = useState<number | null>(() => {
+    try {
+      const v = Number(window.localStorage.getItem(`travel-min:${token}`));
+      return v > 0 ? v : null;
+    } catch {
+      return null;
+    }
+  });
   const audioRef = useRef<AudioContext | null>(null);
   const wakeRef = useRef<WakeLockSentinel | null>(null);
 
@@ -146,6 +156,33 @@ export function TicketPage({ token }: { token: string }) {
       if (soundOn) playChime(audioRef.current);
     }
   }, [levelKey, soundOn]);
+
+  // Avisa uma vez quando a espera chega no tempo de caminho.
+  const waitMin = view?.ticket.status === "waiting" ? (view.estimated_wait_minutes ?? null) : null;
+  const timeToGo = travel !== null && waitMin !== null && waitMin <= travel;
+  const goWarned = useRef(false);
+  useEffect(() => {
+    if (!timeToGo || goWarned.current) return;
+    goWarned.current = true;
+    try {
+      navigator.vibrate?.([300, 150, 300]);
+    } catch {
+      /* sem suporte */
+    }
+    if (soundOn) [0, 1200].forEach((ms) => window.setTimeout(() => playChime(audioRef.current), ms));
+  }, [timeToGo, soundOn]);
+
+  function pickTravel(min: number | null) {
+    setTravel(min);
+    goWarned.current = false;
+    try {
+      if (min) window.localStorage.setItem(travelKey, String(min));
+      else window.localStorage.removeItem(travelKey);
+    } catch {
+      /* sem armazenamento */
+    }
+    if (min && !soundOn) enableSound(); // o toque já libera o som do aviso
+  }
 
   async function confirmWithdraw() {
     if (withdrawing || !view) return;
@@ -271,6 +308,7 @@ export function TicketPage({ token }: { token: string }) {
                 <strong className="text-gold-600">
                   {formatWait(view.estimated_wait_minutes)}
                 </strong>
+                <span className="text-[#5b6476]" data-testid="wait-clock"> · lá pelas {etaClock(view.estimated_wait_minutes)}</span>
               </p>
             ) : null}
             {queue.current_number !== ticket.number ? (
@@ -289,7 +327,44 @@ export function TicketPage({ token }: { token: string }) {
         )}
       </section>
 
-      <AlertBanner alert={alert} />
+      {/* Com o tempo de caminho escolhido, o "Falta pouco" genérico dá lugar ao "Hora de sair". */}
+      {alert.level === "soon" && travel !== null ? null : <AlertBanner alert={alert} />}
+
+      {waiting && waitMin !== null ? (
+        timeToGo ? (
+          <div className="rounded-2xl bg-gold-500 px-5 py-4 text-center text-white" data-testid="time-to-go" role="alert">
+            <p className="font-display text-2xl">Hora de sair!</p>
+            <p className="mt-1 text-[15px] text-white/90">
+              {waitMin === 0 ? "Você é o próximo." : `Sua vez deve chegar em ${formatWait(waitMin)}.`} Você disse que leva {travel} min até aqui.
+            </p>
+            <button type="button" className="mt-2 text-sm font-semibold underline underline-offset-4" onClick={() => pickTravel(null)}>
+              Mudar o tempo
+            </button>
+          </div>
+        ) : (
+          <section className="rounded-2xl bg-graphite-700 px-5 py-4" data-testid="travel">
+            <p className="font-semibold text-cream">Quanto tempo você leva até a barbearia?</p>
+            <p className="mt-0.5 text-sm text-cream/60">
+              {travel
+                ? `A gente avisa quando for hora de sair (faltando uns ${travel} min). Deixe esta página aberta.`
+                : "Escolha e a gente avisa a hora de sair de casa."}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {[5, 10, 15, 20, 30].map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={travel === m}
+                  onClick={() => pickTravel(travel === m ? null : m)}
+                  className={`min-h-11 rounded-full px-4 text-[15px] font-semibold ${travel === m ? "bg-gold-500 text-white" : "bg-white/[0.07] text-cream/85 hover:bg-white/10"}`}
+                >
+                  {m} min
+                </button>
+              ))}
+            </div>
+          </section>
+        )
+      ) : null}
 
       {queue.state === "paused" && !finished ? (
         <p className="rounded-xl border border-warn/40 bg-warn/10 px-4 py-3 text-center text-sm text-amber-100">
@@ -299,7 +374,7 @@ export function TicketPage({ token }: { token: string }) {
 
       <div className="flex flex-col gap-3">
         {waiting ? (
-          soundOn ? (
+          soundOn && travel !== null ? null : soundOn ? (
             <p
               className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-ok/10 px-4 text-center text-[15px] text-green-100"
               data-testid="sound-on"

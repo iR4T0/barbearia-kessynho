@@ -117,3 +117,13 @@ export function parsePrice(text: string): number | null {
   if (!/^\d{1,5}(\.\d{1,2})?$/.test(t)) return Number.NaN;
   return Math.round(Number.parseFloat(t) * 100);
 }
+
+/** Horário previsto daqui a N minutos, arredondado para cima de 5 em 5: "15h40". */
+export function etaClock(minutes: number, now: Date = new Date(), timeZone = 'America/Sao_Paulo'): string {
+  const step = 5 * 60000;
+  const t = new Date(Math.ceil((now.getTime() + minutes * 60000) / step) * step);
+  const parts = new Intl.DateTimeFormat('pt-BR', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(t);
+  const h = Number(parts.find((p) => p.type === 'hour')?.value ?? 0);
+  const m = parts.find((p) => p.type === 'minute')?.value ?? '00';
+  return m === '00' ? `${h}h` : `${h}h${m}`;
+}

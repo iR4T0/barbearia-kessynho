@@ -84,3 +84,10 @@ test('parseHours entende o horário escrito nos Ajustes', () => {
   assert.equal(nextQueueDay([6], 1), 'sábado');
   assert.equal(nextQueueDay([6], 5), 'amanhã');
 });
+
+test('etaClock mostra o horário previsto arredondado', async () => {
+  const { etaClock } = await import('../../src/lib/format.ts');
+  const base = new Date('2027-01-30T15:02:00-03:00');
+  assert.equal(etaClock(36, base), '15h40');
+  assert.equal(etaClock(58, base), '16h');
+});

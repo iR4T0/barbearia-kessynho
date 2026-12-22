@@ -183,9 +183,16 @@ try {
     await takeTicket(B, 'Bruno');
     await takeTicket(C, 'Caio');
     eq((await C.getByTestId('ticket-number').innerText()).trim(), '003', 'número');
-    eq((await C.getByTestId('wait-estimate').innerText()).trim(), 'Espera estimada: cerca de 1h', 'estimativa');
-    await C.getByRole('button', { name: 'Me avisar com som' }).click();
-    await C.getByTestId('sound-on').waitFor();
+    eq((await C.getByTestId('wait-estimate').innerText()).split(' · ')[0].trim(), 'Espera estimada: cerca de 1h', 'estimativa');
+    if (!/lá pelas \d{1,2}h/.test(await C.getByTestId('wait-estimate').innerText())) throw new Error('falta o horário previsto');
+    // Hora de sair: C leva 15 min (ainda não é hora); B leva 30 min e a espera dele é ~30 min: hora de sair
+    await C.getByTestId('travel').getByRole('button', { name: '15 min' }).click();
+    await C.getByTestId('travel').getByText('A gente avisa quando for hora de sair', { exact: false }).waitFor();
+    await shot(C, '05b-cliente-hora-de-sair-escolha');
+    await B.getByTestId('travel').getByRole('button', { name: '30 min' }).click();
+    await B.getByTestId('time-to-go').getByText('Hora de sair!').waitFor();
+    await shot(B, '05c-cliente-hora-de-sair');
+    if (await C.getByRole('button', { name: 'Me avisar com som' }).count()) throw new Error('escolher o tempo de caminho deveria ligar o aviso com som');
     if (await A.getByTestId('wait-estimate').count()) throw new Error('quem é o próximo não deveria ver estimativa de espera');
     await shot(C, '51-cliente-espera-estimada');
   });
@@ -193,7 +200,7 @@ try {
   await step('Home de quem ainda não tem senha: "Se pegar a senha agora, espera estimada: cerca de 1h30"', async () => {
     const p = await newPage(mobile);
     await p.goto(`${BASE}/`);
-    eq((await p.getByTestId('home-wait-estimate').innerText()).trim(), 'Se pegar a senha agora, espera estimada: cerca de 1h30', 'estimativa na home');
+    eq((await p.getByTestId('home-wait-estimate').innerText()).split(' · ')[0].trim(), 'Se pegar a senha agora, espera estimada: cerca de 1h30', 'estimativa na home');
     await shot(p, '52-home-espera-estimada');
     await p.context().close();
   });
@@ -280,7 +287,7 @@ try {
     // 002 e 003 atendidos em 20 min cada (a 004 em 0 min não conta); aguardando: 005. Nova senha 006 tem 1 à frente.
     const p = await newPage(mobile);
     await takeTicket(p, 'Dora'); // 006, 1 à frente (005)
-    eq((await p.getByTestId('wait-estimate').innerText()).trim(), 'Espera estimada: cerca de 20 min', 'estimativa aprendida');
+    eq((await p.getByTestId('wait-estimate').innerText()).split(' · ')[0].trim(), 'Espera estimada: cerca de 20 min', 'estimativa aprendida');
     await p.context().close();
   });
 
