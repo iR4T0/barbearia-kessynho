@@ -272,9 +272,11 @@ try {
   });
 
   // ------------------------------------------------------------------ não veio / reativar
-  await step('NÃO VEIO: B vê "Sua senha foi pulada" e a 003 é chamada; ao voltar, B perde a vez e vai para o fim', async () => {
+  await step('NÃO VEIO: B vê "Você perdeu a vez" e a 003 é chamada; ao voltar, B perde a vez e vai para o fim', async () => {
     await admin.getByRole('button', { name: 'Não veio' }).click();
-    await B.getByText('Sua senha foi pulada').waitFor(RT);
+    await B.getByText('Você perdeu a vez').waitFor(RT);
+    await B.getByRole('button', { name: 'Pegar senha nova' }).waitFor();
+    if (await B.getByRole('button', { name: 'Desistir da senha' }).count()) throw new Error('quem perdeu a vez não desiste, pega outra');
     await admin.getByTestId('current-card').getByText('003').waitFor(RT);
     await admin.getByTestId('ticket-row-2').getByRole('button', { name: 'Voltar para o fim' }).click();
     await B.getByTestId('ahead-text').getByText('Você tem 2 pessoas à sua frente.').waitFor(RT);

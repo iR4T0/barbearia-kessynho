@@ -19,7 +19,7 @@ import {
   isActiveStatus,
   STATUS_LABEL,
 } from "../lib/queueLogic";
-import { Link } from "../lib/router";
+import { Link, navigate } from "../lib/router";
 import {
   loadTicketToken,
   removeTicketToken,
@@ -73,16 +73,6 @@ export function TicketPage({ token }: { token: string }) {
 
   // Aviso com som: o toque no botão libera o áudio e mantém a tela acesa (com a tela apagada o navegador para).
   const [soundOn, setSoundOn] = useState(false);
-  // "Hora de sair": quantos minutos o cliente leva até a barbearia (guardado neste aparelho, por senha).
-  const travelKey = `travel-min:${token}`;
-  const [travel, setTravel] = useState<number | null>(() => {
-    try {
-      const v = Number(window.localStorage.getItem(`travel-min:${token}`));
-      return v > 0 ? v : null;
-    } catch {
-      return null;
-    }
-  });
   const audioRef = useRef<AudioContext | null>(null);
   const wakeRef = useRef<WakeLockSentinel | null>(null);
 
@@ -159,21 +149,6 @@ export function TicketPage({ token }: { token: string }) {
     }
   }, [levelKey, soundOn]);
 
-  // Avisa uma vez quando a espera chega no tempo de caminho.
-  const waitMin = view?.ticket.status === "waiting" ? (view.estimated_wait_minutes ?? null) : null;
-  const timeToGo = travel !== null && waitMin !== null && waitMin <= travel;
-  const goWarned = useRef(false);
-  useEffect(() => {
-    if (!timeToGo || goWarned.current) return;
-    goWarned.current = true;
-    try {
-      navigator.vibrate?.([300, 150, 300]);
-    } catch {
-      /* sem suporte */
-    }
-    if (soundOn) [0, 1200].forEach((ms) => window.setTimeout(() => playChime(audioRef.current), ms));
-  }, [timeToGo, soundOn]);
-
   // Depois do corte: link para avaliar a barbearia no Google (se o barbeiro colocou nos Ajustes).
   const [reviewUrl, setReviewUrl] = useState<string | null>(null);
   const isDone = view?.ticket.status === "done";
@@ -190,16 +165,20 @@ export function TicketPage({ token }: { token: string }) {
     };
   }, [isDone, shopSlug]);
 
-  function pickTravel(min: number | null) {
-    setTravel(min);
-    goWarned.current = false;
+
+
+  // Perdeu a vez: cancela a senha velha (libera o telefone) e abre o "Pegar minha senha" na página inicial.
+  const [renewing, setRenewing] = useState(false);
+  async function takeNew() {
+    if (!view || renewing) return;
+    setRenewing(true);
     try {
-      if (min) window.localStorage.setItem(travelKey, String(min));
-      else window.localStorage.removeItem(travelKey);
+      await withdrawTicket(token);
     } catch {
-      /* sem armazenamento */
+      /* já estava encerrada: segue */
     }
-    if (min && !soundOn) enableSound(); // o toque já libera o som do aviso
+    removeTicketToken(view.shop.slug, token);
+    navigate(`/b/${view.shop.slug}?pegar=1`);
   }
 
   async function confirmWithdraw() {
@@ -278,7 +257,9 @@ export function TicketPage({ token }: { token: string }) {
   }
 
   const { ticket, queue } = view;
-  const finished = ticket.status === "done" || ticket.status === "cancelled";
+  // Não veio quando foi chamado: perdeu a vez, a senha não vale mais (precisa pegar outra).
+  const lost = ticket.status === "skipped";
+  const finished = ticket.status === "done" || ticket.status === "cancelled" || lost;
   const waiting = ticket.status === "waiting" && queue.state !== "ended";
 
   return (
@@ -361,44 +342,8 @@ export function TicketPage({ token }: { token: string }) {
         )}
       </section>
 
-      {/* Com o tempo de caminho escolhido, o "Falta pouco" genérico dá lugar ao "Hora de sair". */}
-      {alert.level === "soon" && travel !== null ? null : <AlertBanner alert={alert} />}
+      <AlertBanner alert={alert} />
 
-      {waiting && waitMin !== null ? (
-        timeToGo ? (
-          <div className="rounded-2xl bg-gold-500 px-5 py-4 text-center text-white" data-testid="time-to-go" role="alert">
-            <p className="font-display text-2xl">Hora de sair!</p>
-            <p className="mt-1 text-[15px] text-white/90">
-              {waitMin === 0 ? "Você é o próximo." : `Sua vez deve chegar em ${formatWait(waitMin)}.`} Você disse que leva {travel} min até aqui.
-            </p>
-            <button type="button" className="mt-2 text-sm font-semibold underline underline-offset-4" onClick={() => pickTravel(null)}>
-              Mudar o tempo
-            </button>
-          </div>
-        ) : (
-          <section className="rounded-2xl bg-graphite-700 px-5 py-4" data-testid="travel">
-            <p className="font-semibold text-cream">Quanto tempo você leva até a barbearia?</p>
-            <p className="mt-0.5 text-sm text-cream/60">
-              {travel
-                ? `A gente avisa quando for hora de sair (faltando uns ${travel} min). Deixe esta página aberta.`
-                : "Escolha e a gente avisa a hora de sair de casa."}
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {[5, 10, 15, 20, 30].map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  aria-pressed={travel === m}
-                  onClick={() => pickTravel(travel === m ? null : m)}
-                  className={`min-h-11 rounded-full px-4 text-[15px] font-semibold ${travel === m ? "bg-gold-500 text-white" : "bg-white/[0.07] text-cream/85 hover:bg-white/10"}`}
-                >
-                  {m} min
-                </button>
-              ))}
-            </div>
-          </section>
-        )
-      ) : null}
 
       {ticket.status === "done" && reviewUrl ? <ReviewCard url={reviewUrl} /> : null}
 
@@ -410,7 +355,7 @@ export function TicketPage({ token }: { token: string }) {
 
       <div className="flex flex-col gap-3">
         {waiting ? (
-          soundOn && travel !== null ? null : soundOn ? (
+          soundOn ? (
             <p
               className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-ok/10 px-4 text-center text-[15px] text-green-100"
               data-testid="sound-on"
@@ -424,6 +369,11 @@ export function TicketPage({ token }: { token: string }) {
             </Button>
           )
         ) : null}
+        {lost ? (
+          <Button size="lg" full loading={renewing} onClick={() => void takeNew()}>
+            Pegar senha nova
+          </Button>
+        ) : null}
         {!finished ? (
           <Button variant="outline" size="md" full onClick={() => void share()}>
             Compartilhar link da senha
@@ -435,7 +385,7 @@ export function TicketPage({ token }: { token: string }) {
         >
           Ver a fila completa
         </Link>
-        {view.can_withdraw ? (
+        {view.can_withdraw && !lost ? (
           <Button
             variant="ghost"
             size="sm"

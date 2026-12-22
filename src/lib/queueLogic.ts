@@ -23,7 +23,7 @@ export const STATUS_LABEL: Record<TicketStatus, string> = {
   called: 'Chamada',
   in_service: 'Em atendimento',
   done: 'Concluída',
-  skipped: 'Pulada',
+  skipped: 'Perdeu a vez',
   cancelled: 'Cancelada',
 };
 
@@ -61,8 +61,8 @@ export function getTrackerAlert(view: TicketView): TrackerAlert {
     case 'skipped':
       return {
         level: 'skipped',
-        title: 'Sua senha foi pulada',
-        message: 'Você não estava aqui quando foi chamado e perdeu a vez. Fale com o barbeiro que ele te coloca no fim da fila.',
+        title: 'Você perdeu a vez',
+        message: 'Você não estava aqui quando sua senha foi chamada. Esta senha não vale mais. Se ainda quiser cortar, pegue uma senha nova.',
       };
     case 'cancelled':
       return {

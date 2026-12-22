@@ -183,14 +183,7 @@ try {
     if (!(await C.getByTestId('wait-estimate').innerText()).includes('cerca de 1h')) throw new Error('estimativa');
     if (!/^\d{1,2}h(\d{2})?$/.test((await C.getByTestId('wait-clock').innerText()).trim())) throw new Error('falta o horário previsto');
     eq(await C.getByTestId('queue-dots').locator('span.rounded-full.size-2\\.5').count(), 2, 'fila desenhada com 2 na frente');
-    // Hora de sair: C leva 15 min (ainda não é hora); B leva 30 min e a espera dele é ~30 min: hora de sair
-    await C.getByTestId('travel').getByRole('button', { name: '15 min' }).click();
-    await C.getByTestId('travel').getByText('A gente avisa quando for hora de sair', { exact: false }).waitFor();
-    await shot(C, '05b-cliente-hora-de-sair-escolha');
-    await B.getByTestId('travel').getByRole('button', { name: '30 min' }).click();
-    await B.getByTestId('time-to-go').getByText('Hora de sair!').waitFor();
-    await shot(B, '05c-cliente-hora-de-sair');
-    if (await C.getByRole('button', { name: 'Me avisar com som' }).count()) throw new Error('escolher o tempo de caminho deveria ligar o aviso com som');
+    eq(await C.getByTestId('travel').count(), 0, 'sem a pergunta do tempo até a barbearia');
     if (await A.getByTestId('wait-estimate').count()) throw new Error('quem é o próximo não deveria ver estimativa de espera');
     await shot(C, '51-cliente-espera-estimada');
   });
@@ -880,6 +873,9 @@ try {
     // E na página inicial do mesmo celular também
     await p.goto(`${BASE}/`);
     await p.getByTestId('google-review').waitFor(RT);
+    // "Pegar senha nova" (quem perdeu a vez) abre a página já com o formulário
+    await p.goto(`${BASE}/?pegar=1`);
+    await p.getByRole('dialog').getByRole('button', { name: 'Confirmar senha' }).waitFor(RT);
     await p.context().close();
   });
 } catch {

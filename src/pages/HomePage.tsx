@@ -41,7 +41,14 @@ function stateHelp(data: PublicQueue): string {
 
 export function HomePage({ slug }: { slug: string }) {
   const [shopId, setShopId] = useState<string | null>(null);
-  const [showForm, setShowForm] = useState(false);
+  // "Pegar senha nova" (quem perdeu a vez) chega aqui com ?pegar=1 e já abre o formulário.
+  const [showForm, setShowForm] = useState(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('pegar') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [myTickets, setMyTickets] = useState<TicketView[]>([]);
   /** Este celular teve um corte terminado há pouco: mostra "Curtiu o corte?". */
   const [lastDone, setLastDone] = useState(() => loadLastDone(slug) !== null);
@@ -118,7 +125,8 @@ export function HomePage({ slug }: { slug: string }) {
   const online = data.online;
   const onlineClosed = data.state === 'open' && online?.closed_reason ? online.closed_reason : null;
   const canTake = data.state === 'open' && !onlineClosed;
-  const activeTickets = myTickets.filter((t) => isActiveStatus(t.ticket.status) && t.queue.state !== 'ended');
+  // Quem perdeu a vez (não veio) não conta como senha ativa: pode pegar outra normalmente.
+  const activeTickets = myTickets.filter((t) => isActiveStatus(t.ticket.status) && t.ticket.status !== 'skipped' && t.queue.state !== 'ended');
   const activeTicket: TicketView | null = activeTickets[0] ?? null;
   const info = data.info;
 
